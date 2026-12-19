@@ -27,7 +27,7 @@ Multi-property cabin rental staff dashboard. Staff roles per property: owner, ma
 Backend (run in backend/):
 
 - `uv sync`: install dependencies
-- `uv run uvicorn app.main:app --reload`: dev server on http://127.0.0.1:8000
+- `uv run uvicorn app.main:app --reload`: dev server on http://127.0.0.1:8000 (liveness: /api/health, readiness incl. DB: /api/health/ready)
 - `uv run pytest`: tests
 - `uv run ruff check` and `uv run ruff format --check`: lint and formatting
 - `uv run mypy app tests`: type check
@@ -52,6 +52,7 @@ Backend (run in backend/):
 - Layered: router -> service -> model
 - FastAPI Depends() for db session, current user, require_permission
 - Database constraints as the final guard (exclusion constraint, CHECKs, composite FKs)
+- All routes under /api. Same origin, no CORS: Vite proxies /api to the backend in dev; in prod frontend and /api share one domain (auth uses httpOnly cookies, which break across sites)
 
 ## Patterns we DON'T use
 

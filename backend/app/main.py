@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api import health
 from app.config import get_settings
 from app.db import make_engine, make_sessionmaker
 
@@ -21,9 +22,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     app = FastAPI(title="Hotel management system", lifespan=lifespan)
 
-    @app.get("/health")
-    async def health() -> dict[str, str]:
-        return {"status": "ok"}
+    # Every route lives under /api: the Vite dev proxy forwards /api to this
+    # app, so the browser sees one origin and no CORS is needed.
+    app.include_router(health.router, prefix="/api")
 
     return app
 
