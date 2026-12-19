@@ -1,0 +1,39 @@
+# Hotel management system
+
+Staff dashboard for multi-property cabin rentals. Each staff member has a role per property (owner, manager, front desk, viewer) that decides what they can see and do there.
+
+- `backend/`: FastAPI + SQLAlchemy (async) + PostgreSQL
+- `frontend/`: React + TypeScript + Vite
+
+## Prerequisites
+
+- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
+- Node.js (current LTS)
+- Docker Desktop
+
+## Local database
+
+1. Create your local env file from the template, then edit the values if you like:
+
+   ```sh
+   cp .env.example .env              # macOS / Linux / Git Bash
+   Copy-Item .env.example .env       # PowerShell
+   ```
+
+2. Start PostgreSQL 17:
+
+   ```sh
+   docker compose up -d
+   ```
+
+   This creates two databases: the value of `POSTGRES_DB` (default `hotel`) for development, and `hotel_test` for the test suite.
+
+3. Stop it with `docker compose down`. Your data stays in the `pgdata` volume. `docker compose down -v` also deletes the volume and all local data.
+
+## Backend
+
+_Not set up yet._
+
+## Frontend
+
+_Not set up yet._

@@ -1,0 +1,39 @@
+# ---------- Python (backend) ----------
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# ---------- Node / Vite (frontend) ----------
+node_modules/
+dist/
+*.tsbuildinfo
+*.local
+
+# ---------- Secrets ----------
+# Real env files stay local; the template is committed.
+.env
+.env.*
+!.env.example
+
+# ---------- Editors / OS ----------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# ---------- Claude Code ----------
+.claude/settings.local.json
+
+# ---------- Logs ----------
+*.log
+
+# Deliberately NOT ignored:
+# - uv.lock, package-lock.json (reproducible installs)
+# - backend/alembic/versions/ (migrations are source code)

@@ -22,6 +22,8 @@ Multi-property cabin rental staff dashboard. Staff roles per property: owner, ma
 
 (fill in as each one starts working)
 
+- `docker compose up -d`: start local Postgres 17 (needs `.env`, copied from `.env.example`)
+
 ## Conventions
 
 - Python: snake_case, type hints everywhere, ruff + mypy clean
@@ -61,7 +63,7 @@ Multi-property cabin rental staff dashboard. Staff roles per property: owner, ma
 
 ## Workflow
 
-- Branch per feature: feat/bookings-create; commit messages: "feat: ...", "fix: ..."
+- Single branch (master), no feature branches; commit messages: "feat: ...", "fix: ...", "chore: ..."
 - Run tests + lint before every commit
 
 ## How I want to work
