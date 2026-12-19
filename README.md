@@ -36,8 +36,11 @@ Run these in `backend/`:
 
 ```sh
 uv sync                                 # install dependencies into .venv
+uv run alembic upgrade head            # apply database migrations
 uv run uvicorn app.main:app --reload    # dev server: http://127.0.0.1:8000/health
 ```
+
+The backend reads `DATABASE_URL` from the root `.env` (see `.env.example`).
 
 Checks:
 
