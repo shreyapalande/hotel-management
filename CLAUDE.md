@@ -40,6 +40,8 @@ Backend (run in backend/):
 - Money: NUMERIC(10,2) / Decimal, never float
 - Every query inside a property filters by property_id
 - Permissions are checked by permission name, never by role name
+- Transactions: sessions autobegin; never call session.begin() (dependencies such as the permission check read on the same session first, so begin() would raise "A transaction is already begun"). Services end their work with `await session.commit()`; get_session's context manager rolls back anything uncommitted on errors
+- Never log or print settings (DATABASE_URL contains the password)
 
 ## Patterns we use
 
