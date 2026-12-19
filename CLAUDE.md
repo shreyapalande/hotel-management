@@ -4,7 +4,7 @@ Multi-property cabin rental staff dashboard. Staff roles per property: owner, ma
 
 ## Stack
 
-- Backend: Python 3.12+, FastAPI, SQLAlchemy 2.0 (async, 2.0-style select() only), asyncpg, Alembic, Pydantic v2, pydantic-settings, uv
+- Backend: Python 3.14 (pinned in backend/.python-version; requires-python >=3.12), FastAPI, SQLAlchemy 2.1 (async, 2.0-style select() only), asyncpg, Alembic, Pydantic v2, pydantic-settings, uv
 - Frontend: React + TypeScript (strict), Vite, React Router, TanStack Query, React Hook Form + Zod, Tailwind
 - DB: PostgreSQL 17 (Neon in prod, Docker locally)
 
@@ -23,6 +23,14 @@ Multi-property cabin rental staff dashboard. Staff roles per property: owner, ma
 (fill in as each one starts working)
 
 - `docker compose up -d`: start local Postgres 17 (needs `.env`, copied from `.env.example`)
+
+Backend (run in backend/):
+
+- `uv sync`: install dependencies
+- `uv run uvicorn app.main:app --reload`: dev server on http://127.0.0.1:8000
+- `uv run pytest`: tests
+- `uv run ruff check` and `uv run ruff format --check`: lint and formatting
+- `uv run mypy app tests`: type check
 
 ## Conventions
 

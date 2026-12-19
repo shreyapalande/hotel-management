@@ -32,7 +32,21 @@ Staff dashboard for multi-property cabin rentals. Each staff member has a role p
 
 ## Backend
 
-_Not set up yet._
+Run these in `backend/`:
+
+```sh
+uv sync                                 # install dependencies into .venv
+uv run uvicorn app.main:app --reload    # dev server: http://127.0.0.1:8000/health
+```
+
+Checks:
+
+```sh
+uv run pytest
+uv run ruff check
+uv run ruff format --check
+uv run mypy app tests
+```
 
 ## Frontend
 
