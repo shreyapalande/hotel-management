@@ -1,0 +1,6 @@
+# Prettier only reads .gitignore from this folder, and ours lives at the repo
+# root, so build output must be listed here too.
+dist
+
+# npm writes this file itself; don't reformat it.
+package-lock.json

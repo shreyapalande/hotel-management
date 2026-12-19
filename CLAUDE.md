@@ -34,6 +34,14 @@ Backend (run in backend/):
 - `uv run alembic revision --autogenerate -m "create users"`: new migration (ruff runs on it automatically)
 - `uv run alembic upgrade head`: apply migrations (uses DATABASE_URL)
 
+Frontend (run in frontend/):
+
+- `npm install`: install dependencies
+- `npm run dev`: dev server on http://localhost:5173 (proxies /api to the backend on 127.0.0.1:8000)
+- `npm run build`: type check (tsc -b) + production build
+- `npm run lint`: ESLint
+- `npm run format` / `npm run format:check`: Prettier
+
 ## Conventions
 
 - Python: snake_case, type hints everywhere, ruff + mypy clean

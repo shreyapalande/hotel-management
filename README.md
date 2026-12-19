@@ -53,4 +53,17 @@ uv run mypy app tests
 
 ## Frontend
 
-_Not set up yet._
+Run these in `frontend/`, with the backend running:
+
+```sh
+npm install
+npm run dev        # http://localhost:5173 (forwards /api to the backend)
+```
+
+Checks:
+
+```sh
+npm run build      # type check + production build
+npm run lint
+npm run format:check
+```
