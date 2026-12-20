@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import PostgresDsn
+from pydantic import Field, PositiveInt, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The repo-root .env, shared with docker compose. Real environment variables
@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     )
 
     database_url: PostgresDsn
+
+    # Auth. SecretStr masks the value in repr/logs; 32+ chars (~256 bits) for HS256.
+    jwt_secret: SecretStr = Field(min_length=32)
+    access_token_minutes: PositiveInt = 15
+    refresh_token_days: PositiveInt = 14
+    # Secure cookies travel over HTTPS only. Default on; turn off only for local http.
+    cookie_secure: bool = True
 
 
 @lru_cache
