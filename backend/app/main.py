@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from app.api import health
 from app.config import get_settings
+from app.core.errors import AppError, app_error_handler
 from app.db import make_engine, make_sessionmaker
 
 
@@ -21,6 +22,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Hotel management system", lifespan=lifespan)
+    app.add_exception_handler(AppError, app_error_handler)
 
     # Every route lives under /api: the Vite dev proxy forwards /api to this
     # app, so the browser sees one origin and no CORS is needed.
