@@ -60,7 +60,7 @@ Frontend (run in frontend/):
 - Layered: router -> service -> model
 - FastAPI Depends() for db session, current user, require_permission
 - Database constraints as the final guard (exclusion constraint, CHECKs, composite FKs)
-- All routes under /api. Same origin, no CORS: Vite proxies /api to the backend in dev; in prod frontend and /api share one domain (auth uses httpOnly cookies, which break across sites)
+- All routes under /api: the versioned API under /api/v1, health checks (infrastructure) at /api/health. Same origin, no CORS: Vite proxies /api to the backend in dev; in prod frontend and /api share one domain (auth uses httpOnly cookies, which break across sites)
 
 ## Patterns we DON'T use
 

@@ -177,6 +177,23 @@ async def test_reusing_a_rotated_token_revokes_all_of_the_users_tokens(
     await rotate(db_session, others_tokens.refresh_token)
 
 
+async def test_reuse_revocation_survives_the_rollback_after_the_error(
+    db_session: AsyncSession,
+) -> None:
+    user = await _register(db_session)
+    token_a = await issue_tokens(db_session, user.id)
+    token_b = await rotate(db_session, token_a.refresh_token)
+
+    with pytest.raises(InvalidRefreshTokenError):
+        await rotate(db_session, token_a.refresh_token)
+    # What get_session does on an error: roll back anything not committed.
+    await db_session.rollback()
+
+    # B is still revoked: the revocation was committed before the raise.
+    with pytest.raises(InvalidRefreshTokenError):
+        await rotate(db_session, token_b.refresh_token)
+
+
 async def test_expired_token_is_rejected_without_revoking_others(
     db_session: AsyncSession,
 ) -> None:

@@ -21,6 +21,8 @@ class InvalidTokenError(AppError):
     status_code = 401
     code = "INVALID_TOKEN"
     message = "Invalid or expired token"
+    # A 401 must say which auth scheme the client should use (RFC 9110).
+    headers = {"WWW-Authenticate": "Bearer"}
 
 
 # --- Passwords ---

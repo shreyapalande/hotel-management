@@ -32,6 +32,8 @@ os.environ["DATABASE_URL"] = (
     .render_as_string(hide_password=False)
 )
 os.environ["JWT_SECRET"] = "test-only-secret-" + "x" * 32
+# Production's value, whatever the dev .env says (the client uses https).
+os.environ["COOKIE_SECURE"] = "true"
 
 import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402
