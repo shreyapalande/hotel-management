@@ -10,16 +10,11 @@ from app.core.permissions import ROLE_PERMISSIONS, Permission
 from app.core.security import InvalidTokenError, decode_access_token
 from app.db import SessionDep
 from app.models import Membership, User
+from app.services.properties import PropertyNotFoundError
 
 # auto_error=False: a missing or non-Bearer Authorization header gives None
 # instead of FastAPI's own {"detail": ...} error, so we answer in our format.
 bearer = HTTPBearer(auto_error=False)
-
-
-class PropertyNotFoundError(AppError):
-    status_code = 404
-    code = "PROPERTY_NOT_FOUND"
-    message = "Property not found"
 
 
 class PermissionDeniedError(AppError):

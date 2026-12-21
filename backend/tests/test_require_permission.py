@@ -8,9 +8,10 @@ from dataclasses import dataclass
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import PermissionDeniedError, PropertyNotFoundError, require_permission
+from app.api.deps import PermissionDeniedError, require_permission
 from app.core.permissions import Permission, Role
 from app.models import Membership, Property, User
+from app.services.properties import PropertyNotFoundError
 
 
 @dataclass
