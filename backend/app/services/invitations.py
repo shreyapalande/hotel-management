@@ -14,6 +14,8 @@ from app.models import Invitation, Membership, Property, User
 from app.services.members import RoleNotAssignableError
 
 INVITE_DAYS = 7
+# The partial unique index: one open invite per (property, email).
+OPEN_INVITE_INDEX = "uq_invitations_open_property_id_email"
 
 
 class AlreadyMemberError(AppError):
@@ -45,6 +47,12 @@ class InvitationEmailMismatchError(AppError):
     status_code = 403
     code = "INVITATION_EMAIL_MISMATCH"
     message = "This invitation was sent to a different email address"
+
+
+class InvitationConflictError(AppError):
+    status_code = 409
+    code = "INVITATION_CONFLICT"
+    message = "This email was just invited by someone else. Refresh to see the invitation."
 
 
 async def create_invitation(
@@ -93,7 +101,16 @@ async def create_invitation(
         expires_at=now + timedelta(days=INVITE_DAYS),
     )
     session.add(invitation)
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as e:
+        # Two invites for the same email at the same moment: both found no
+        # open invite (FOR UPDATE locks nothing when there are no rows), so
+        # both inserted, and the index rejected the second. Only that
+        # constraint means "conflict"; anything else is a real error.
+        if OPEN_INVITE_INDEX not in str(e.orig):
+            raise
+        raise InvitationConflictError from e
     return invitation, token
 
 

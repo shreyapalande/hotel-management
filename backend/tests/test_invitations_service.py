@@ -5,13 +5,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Role
 from app.models import Invitation, Membership, Property, User
 from app.services.invitations import (
     AlreadyMemberError,
+    InvitationConflictError,
     InvitationEmailMismatchError,
     InvitationExpiredError,
     InvitationNotFoundError,
@@ -103,6 +104,32 @@ async def test_create_refuses_existing_member_any_case(
 ) -> None:
     with pytest.raises(AlreadyMemberError):
         await create_invitation(db_session, world.owner, "M@Example.com", Role.VIEWER)
+
+
+async def test_simultaneous_invite_is_409_not_500(
+    db_session: AsyncSession, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Simulates another Manager's invite for the same email landing between
+    # our "revoke open invites" step and our insert. The only flush() in
+    # create_invitation is the one right after the revoke, so that's where
+    # the competing row goes in (raw SQL, as another request would commit it).
+    real_flush = db_session.flush
+
+    async def flush_then_competing_invite() -> None:
+        await real_flush()
+        await db_session.execute(
+            text(
+                "INSERT INTO invitations (property_id, email, role, token_hash, expires_at) "
+                "VALUES (:p, 'new@example.com', 'viewer', :h, now() + interval '7 days')"
+            ),
+            {"p": world.lodge.id, "h": "0" * 64},
+        )
+
+    monkeypatch.setattr(db_session, "flush", flush_then_competing_invite)
+
+    with pytest.raises(InvitationConflictError):
+        await create_invitation(db_session, world.manager, "new@example.com", Role.VIEWER)
+    await db_session.rollback()  # the failed commit leaves the session needing one
 
 
 async def test_reinvite_revokes_old_token(db_session: AsyncSession, world: World) -> None:
