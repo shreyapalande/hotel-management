@@ -6,7 +6,10 @@ dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi>=0.168.3",
+    "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.4",
+    "pydantic[email]>=2.14.4",
+    "pyjwt>=2.15.1",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]>=0.58.0",
 ]
@@ -26,11 +29,17 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# auto: async tests and fixtures need no @pytest.mark.asyncio / @pytest_asyncio.fixture.
+asyncio_mode = "auto"
+# One event loop for the whole run, so the session-scoped engine can be shared.
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "ruff>=0.17.8",
 ]
