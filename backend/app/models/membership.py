@@ -25,7 +25,7 @@ class Membership(Base):
         # At most one owner per property. Named explicitly: the convention
         # would give ix_memberships_property_id, which the plain index uses.
         Index(
-            "uq_memberships_one_owner_per_property",
+            "uq_memberships_one_owner",
             "property_id",
             unique=True,
             postgresql_where=text("role = 'owner'"),
@@ -39,4 +39,9 @@ class Membership(Base):
         Integer, ForeignKey("properties.id", ondelete="CASCADE"), index=True
     )
     role: Mapped[Role] = mapped_column(role_type)
+    # Who invited them. NULL for the Owner, and kept (as NULL) if the inviter
+    # is deleted, so the membership survives.
+    invited_by: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
