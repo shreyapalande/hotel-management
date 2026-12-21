@@ -1,0 +1,240 @@
+"""The permission matrix: every route under /properties/{property_id}, called
+by every role and by an outsider.
+
+Expected status: 404 for the outsider (not a member), `action.ok` when the
+caller's role has `action.permission`, 403 otherwise. The expectation comes
+from ROLE_PERMISSIONS, so editing a role's permissions changes exactly the
+cases it should. The route coverage test fails when a route has no row.
+"""
+
+from dataclasses import dataclass
+from typing import Any
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.permissions import ROLE_PERMISSIONS, Permission, Role
+from app.main import create_app
+from app.models import Invitation, Membership, Property, User
+from tests.factories import add_member, auth_headers, make_invitation, make_property, make_user
+
+PREFIX = "/api/v1/properties/{property_id}"
+
+
+@dataclass(frozen=True)
+class Action:
+    name: str
+    method: str
+    path: str  # the route template, exactly as FastAPI stores it
+    permission: Permission
+    ok: int  # status when allowed
+    json: dict[str, Any] | None = None
+
+
+# Bodies are ones the lowest allowed role (Manager) may send, so an allowed
+# case can't fail on a role rule instead of the permission.
+ACTIONS = [
+    Action("get property", "GET", PREFIX, Permission.PROPERTY_READ, 200),
+    Action(
+        "invite",
+        "POST",
+        f"{PREFIX}/invitations",
+        Permission.MEMBER_INVITE,
+        201,
+        {"email": "new@example.com", "role": "viewer"},
+    ),
+    Action(
+        "update settings",
+        "PATCH",
+        PREFIX,
+        Permission.PROPERTY_SETTINGS,
+        200,
+        {"max_nights": 30},
+    ),
+    Action("my access", "GET", f"{PREFIX}/me", Permission.PROPERTY_READ, 200),
+    Action("list members", "GET", f"{PREFIX}/members", Permission.PROPERTY_READ, 200),
+    Action(
+        "change role",
+        "PATCH",
+        f"{PREFIX}/members/{{user_id}}",
+        Permission.MEMBER_CHANGE_ROLE,
+        200,
+        {"role": "front_desk"},
+    ),
+    Action(
+        "remove member",
+        "DELETE",
+        f"{PREFIX}/members/{{user_id}}",
+        Permission.MEMBER_REMOVE,
+        204,
+    ),
+    Action("list invitations", "GET", f"{PREFIX}/invitations", Permission.MEMBER_INVITE, 200),
+    Action(
+        "revoke invitation",
+        "DELETE",
+        f"{PREFIX}/invitations/{{invitation_id}}",
+        Permission.MEMBER_INVITE,
+        204,
+    ),
+]
+CALLERS: list[Role | None] = [Role.OWNER, Role.MANAGER, Role.FRONT_DESK, Role.VIEWER, None]
+
+
+@dataclass
+class World:
+    prop: Property
+    callers: dict[Role, User]  # one member per role
+    target: User  # a Viewer, the {user_id} the member routes act on
+    invitation: Invitation  # open, for a Viewer: the {invitation_id}
+    outsider: User  # owns other_prop, not a member of prop
+    other_prop: Property
+    other_viewer: Membership  # for the cross-tenant tests
+    other_invitation: Invitation
+
+    def url(self, action: Action, prop: Property | None = None) -> str:
+        return action.path.format(
+            property_id=(prop or self.prop).id,
+            user_id=self.target.id,
+            invitation_id=self.invitation.id,
+        )
+
+
+@pytest.fixture
+async def world(db_session: AsyncSession) -> World:
+    owner = await make_user(db_session, "owner@example.com")
+    prop = await make_property(db_session, owner)
+    callers = {Role.OWNER: owner}
+    for role in (Role.MANAGER, Role.FRONT_DESK, Role.VIEWER):
+        callers[role] = await make_user(db_session, f"{role.value}@example.com")
+        await add_member(db_session, prop, callers[role], role)
+    target = await make_user(db_session, "target@example.com")
+    await add_member(db_session, prop, target, Role.VIEWER)
+    invitation = await make_invitation(db_session, prop, "invited@example.com")
+
+    outsider = await make_user(db_session, "outsider@example.com")
+    other_prop = await make_property(db_session, outsider, "Other Hotel")
+    other_viewer_user = await make_user(db_session, "other-viewer@example.com")
+    other_viewer = await add_member(db_session, other_prop, other_viewer_user, Role.VIEWER)
+    other_invitation = await make_invitation(db_session, other_prop, "other-invited@example.com")
+
+    await db_session.commit()  # releases the savepoint; the test still rolls back
+    return World(
+        prop=prop,
+        callers=callers,
+        target=target,
+        invitation=invitation,
+        outsider=outsider,
+        other_prop=other_prop,
+        other_viewer=other_viewer,
+        other_invitation=other_invitation,
+    )
+
+
+def _expected(action: Action, caller: Role | None) -> int:
+    if caller is None:
+        return 404
+    if action.permission in ROLE_PERMISSIONS[caller]:
+        return action.ok
+    return 403
+
+
+@pytest.mark.parametrize("caller", CALLERS, ids=lambda c: c.value if c else "outsider")
+@pytest.mark.parametrize("action", ACTIONS, ids=lambda a: a.name)
+async def test_permission_matrix(
+    client: AsyncClient, world: World, action: Action, caller: Role | None
+) -> None:
+    user = world.outsider if caller is None else world.callers[caller]
+    expected = _expected(action, caller)
+
+    response = await client.request(
+        action.method, world.url(action), json=action.json, headers=auth_headers(user)
+    )
+
+    assert response.status_code == expected, response.text
+    # The right reason, not just the right number: a role rule (e.g.
+    # ROLE_NOT_ASSIGNABLE) must not pass for a missing permission.
+    if expected == 404:
+        assert response.json()["error"]["code"] == "PROPERTY_NOT_FOUND"
+    elif expected == 403:
+        assert response.json()["error"]["code"] == "PERMISSION_DENIED"
+
+
+# --- route coverage ---
+
+
+_HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
+
+
+def test_every_property_route_has_a_matrix_row() -> None:
+    # Read from the OpenAPI schema, not app.routes: since FastAPI 0.16x,
+    # app.routes holds a private wrapper per included router instead of the
+    # routes themselves. The schema is public and built from the same routes.
+    # Caveat: a route with include_in_schema=False would be missed here, so
+    # don't use that flag on property routes.
+    paths = create_app().openapi()["paths"]
+    routes = {
+        (method.upper(), path)
+        for path, operations in paths.items()
+        if path.startswith(PREFIX)
+        for method in operations
+        if method in _HTTP_METHODS
+    }
+    rows = [(a.method, a.path) for a in ACTIONS]
+
+    assert len(rows) == len(set(rows)), "duplicate rows in ACTIONS"
+    assert set(rows) == routes
+
+
+# --- cross-tenant ids ---
+# A Manager of `prop` uses prop's URL with ids that belong to other_prop.
+
+
+async def test_cannot_change_another_propertys_member(
+    client: AsyncClient, db_session: AsyncSession, world: World
+) -> None:
+    response = await client.patch(
+        f"/api/v1/properties/{world.prop.id}/members/{world.other_viewer.user_id}",
+        json={"role": "front_desk"},
+        headers=auth_headers(world.callers[Role.MANAGER]),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "MEMBER_NOT_FOUND"
+    role = await db_session.scalar(
+        select(Membership.role).where(Membership.id == world.other_viewer.id)
+    )
+    assert role == Role.VIEWER
+
+
+async def test_cannot_remove_another_propertys_member(
+    client: AsyncClient, db_session: AsyncSession, world: World
+) -> None:
+    response = await client.delete(
+        f"/api/v1/properties/{world.prop.id}/members/{world.other_viewer.user_id}",
+        headers=auth_headers(world.callers[Role.MANAGER]),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "MEMBER_NOT_FOUND"
+    still_there = await db_session.scalar(
+        select(Membership.id).where(Membership.id == world.other_viewer.id)
+    )
+    assert still_there is not None
+
+
+async def test_cannot_revoke_another_propertys_invitation(
+    client: AsyncClient, db_session: AsyncSession, world: World
+) -> None:
+    response = await client.delete(
+        f"/api/v1/properties/{world.prop.id}/invitations/{world.other_invitation.id}",
+        headers=auth_headers(world.callers[Role.MANAGER]),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "INVITATION_NOT_FOUND"
+    revoked_at = await db_session.scalar(
+        select(Invitation.revoked_at).where(Invitation.id == world.other_invitation.id)
+    )
+    assert revoked_at is None
