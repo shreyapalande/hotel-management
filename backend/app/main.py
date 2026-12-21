@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 
-from app.api import auth, health, properties, users
+from app.api import auth, health, invitations, members, properties, users
 from app.config import get_settings
 from app.core.errors import AppError, app_error_handler, validation_error_handler
 from app.db import make_engine, make_sessionmaker
@@ -34,6 +34,9 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix="/api/v1")
     app.include_router(users.router, prefix="/api/v1")
     app.include_router(properties.router, prefix="/api/v1")
+    app.include_router(members.router, prefix="/api/v1")
+    app.include_router(invitations.property_router, prefix="/api/v1")
+    app.include_router(invitations.router, prefix="/api/v1")
 
     return app
 
