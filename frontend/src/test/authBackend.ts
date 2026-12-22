@@ -1,4 +1,4 @@
-import type { User } from "../api/auth";
+import type { User } from "../api/types";
 import { authorization, fakeBackend, invalidToken, json, refreshed } from "./fakeBackend";
 
 export const ME = "/api/v1/users/me";

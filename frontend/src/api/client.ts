@@ -143,6 +143,18 @@ function send(
 }
 
 /**
+ * RequestInit for a JSON body: `apiFetch(path, jsonRequest("POST", body))`.
+ * The body is a string, so apiFetch can send it again after a refresh.
+ */
+export function jsonRequest(method: "POST" | "PATCH" | "PUT", body: unknown): RequestInit {
+  return {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
+/**
  * Fetch a JSON endpoint of our own API, with the access token.
  *
  * Paths are relative (/api/...): in dev the Vite proxy forwards them to FastAPI,
