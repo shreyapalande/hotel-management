@@ -185,8 +185,8 @@ function OpenInvitations() {
                     onClick={() => revoke.mutate(invitation.id)}
                     className={buttonClass}
                   >
-                    {revoking ? "Revoking…" : "Revoke"}
-                    <span className="sr-only"> invitation for {invitation.email}</span>
+                    {revoking ? "Revoking… " : "Revoke "}
+                    <span className="sr-only">invitation for {invitation.email}</span>
                   </button>
                 </span>
               </li>

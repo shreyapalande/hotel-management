@@ -1,5 +1,12 @@
 import type { User } from "../api/types";
-import { authorization, fakeBackend, invalidToken, json, refreshed } from "./fakeBackend";
+import {
+  authorization,
+  fakeBackend,
+  invalidToken,
+  json,
+  refreshed,
+  type Route,
+} from "./fakeBackend";
 
 export const ME = "/api/v1/users/me";
 export const REFRESH = "/api/v1/auth/refresh";
@@ -53,6 +60,11 @@ function bodyOf(init: RequestInit): Record<string, unknown> {
 
 /** The auth endpoints as the backend behaves, on top of fakeBackend. */
 export function authBackend(session: Session) {
+  return fakeBackend(authRoutes(session));
+}
+
+/** authBackend's routes, to combine with others (see propertyBackend). */
+export function authRoutes(session: Session): Record<string, Route> {
   const unavailable = () => new Response("Service Unavailable", { status: 503 });
   let issued = 0;
 
@@ -65,7 +77,7 @@ export function authBackend(session: Session) {
     return json(status, { access_token: session.accessToken, token_type: "bearer" });
   }
 
-  return fakeBackend({
+  return {
     [ME]: (init) => {
       if (session.down) return unavailable();
       const valid =
@@ -112,7 +124,7 @@ export function authBackend(session: Session) {
         201,
       );
     },
-    [PROPERTIES]: () => (session.down ? unavailable() : json(200, [])),
+    [`GET ${PROPERTIES}`]: () => (session.down ? unavailable() : json(200, [])),
     [LOGOUT]: async () => {
       await session.logoutDone;
       if (session.logoutStatus !== 204) {
@@ -121,7 +133,7 @@ export function authBackend(session: Session) {
       session.cookieValid = false;
       return new Response(null, { status: 204 });
     },
-  });
+  };
 }
 
 /** A promise and the function that resolves it, to hold a fake response back. */

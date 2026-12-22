@@ -132,7 +132,7 @@ export function MembersTable() {
                         onClick={() => setConfirmingRemove(member.user_id)}
                         className={buttonClass}
                       >
-                        Remove<span className="sr-only"> {member.full_name}</span>
+                        Remove <span className="sr-only">{member.full_name}</span>
                       </button>
                     ))}
                 </td>
