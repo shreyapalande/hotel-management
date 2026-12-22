@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { useRegister } from "../../api/auth";
 import { showSubmitError } from "../../components/formErrors";
@@ -10,6 +10,7 @@ import { registerSchema } from "./schemas";
 
 export function RegisterPage() {
   const registerUser = useRegister();
+  const location = useLocation();
   const {
     register,
     handleSubmit,
@@ -38,7 +39,8 @@ export function RegisterPage() {
       footer={
         <>
           Already registered?{" "}
-          <Link to="/login" className="text-blue-700 underline">
+          {/* state passed on, as on the login page: keeps where to go after. */}
+          <Link to="/login" state={location.state} className="text-blue-700 underline">
             Log in
           </Link>
         </>

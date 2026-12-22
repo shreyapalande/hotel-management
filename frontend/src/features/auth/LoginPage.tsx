@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { useLogin } from "../../api/auth";
 import { showSubmitError } from "../../components/formErrors";
@@ -10,6 +10,7 @@ import { loginSchema } from "./schemas";
 
 export function LoginPage() {
   const login = useLogin();
+  const location = useLocation();
   const {
     register,
     handleSubmit,
@@ -37,7 +38,9 @@ export function LoginPage() {
       footer={
         <>
           No account?{" "}
-          <Link to="/register" className="text-blue-700 underline">
+          {/* state passed on: an invitee who registers instead still comes
+              back to the page they were sent away from (e.g. /invite#token). */}
+          <Link to="/register" state={location.state} className="text-blue-700 underline">
             Create one
           </Link>
         </>

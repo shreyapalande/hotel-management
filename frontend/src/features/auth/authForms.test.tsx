@@ -72,7 +72,7 @@ describe("login", () => {
 
     await logIn(`  ${ADA.email} `, ADA_PASSWORD);
 
-    await screen.findByRole("heading", { name: "Hello, Ada Lovelace" });
+    await screen.findByRole("heading", { name: "Your properties" });
     expect(bodyOf(callsTo(fetchMock, LOGIN)[0])).toEqual({
       email: ADA.email,
       password: ADA_PASSWORD,
@@ -115,7 +115,7 @@ describe("login", () => {
     const button = screen.getByRole<HTMLButtonElement>("button", { name: "Logging in…" });
     expect(button.disabled).toBe(true);
     submit.open();
-    await screen.findByRole("heading", { name: "Hello, Ada Lovelace" });
+    await screen.findByRole("heading", { name: "Your properties" });
   });
 
   it("explains a network error", async () => {
@@ -138,7 +138,7 @@ describe("login", () => {
   it("logs in again after logging out in the same tab", async () => {
     const fetchMock = authBackend(newSession({ cookieValid: true }));
     const queryClient = renderApp();
-    await screen.findByRole("heading", { name: "Hello, Ada Lovelace" });
+    await screen.findByRole("heading", { name: "Your properties" });
 
     await user.click(screen.getByRole("button", { name: "Log out" }));
     await screen.findByRole("heading", { name: "Log in" });
@@ -147,7 +147,7 @@ describe("login", () => {
 
     await logIn(ADA.email, ADA_PASSWORD);
 
-    await screen.findByRole("heading", { name: "Hello, Ada Lovelace" });
+    await screen.findByRole("heading", { name: "Your properties" });
     expect(queryClient.getQueryData(meQueryKey)).toEqual(ADA);
     // Page load: /me 401 + retry. Login: one /me with the new token.
     expect(callsTo(fetchMock, ME)).toHaveLength(3);
@@ -198,7 +198,8 @@ describe("register", () => {
       password: "a long password",
     });
 
-    await screen.findByRole("heading", { name: "Hello, Grace Hopper" });
+    await screen.findByRole("heading", { name: "Your properties" });
+    screen.getByText("Grace Hopper"); // the header shows who is logged in
     expect(bodyOf(callsTo(fetchMock, REGISTER)[0])).toEqual({
       full_name: "Grace Hopper",
       email: "grace@example.com",

@@ -6,6 +6,8 @@ export const REFRESH = "/api/v1/auth/refresh";
 export const LOGIN = "/api/v1/auth/login";
 export const REGISTER = "/api/v1/auth/register";
 export const LOGOUT = "/api/v1/auth/logout";
+/** Home (/properties) loads this; these tests only need it to answer. */
+export const PROPERTIES = "/api/v1/properties";
 
 export const ADA: User = {
   id: 1,
@@ -110,6 +112,7 @@ export function authBackend(session: Session) {
         201,
       );
     },
+    [PROPERTIES]: () => (session.down ? unavailable() : json(200, [])),
     [LOGOUT]: async () => {
       await session.logoutDone;
       if (session.logoutStatus !== 204) {
