@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-import type { User } from "../../api/auth";
+import type { User } from "../../api/types";
 
 export type AuthState =
   /** First check (or a retry) still running. */

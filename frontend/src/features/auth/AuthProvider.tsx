@@ -1,7 +1,8 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 import { getAccessToken, subscribeToAccessToken } from "../../api/accessToken";
-import { useMe } from "../../api/auth";
+import { endSession, useMe } from "../../api/auth";
 import { AuthContext, type AuthState } from "./authContext";
 
 /**
@@ -15,6 +16,21 @@ import { AuthContext, type AuthState } from "./authContext";
 export function AuthProvider({ children }: { children: ReactNode }) {
   const token = useSyncExternalStore(subscribeToAccessToken, getAccessToken);
   const me = useMe();
+  const queryClient = useQueryClient();
+
+  // When a session ends without logout (apiFetch's refresh failed and cleared
+  // the token), drop the cached data too, as logout does. A subscription,
+  // not a fetch: it only reacts to the token store.
+  useEffect(() => {
+    let previous = getAccessToken();
+    return subscribeToAccessToken(() => {
+      const current = getAccessToken();
+      if (previous !== null && current === null) {
+        endSession(queryClient);
+      }
+      previous = current;
+    });
+  }, [queryClient]);
 
   let state: AuthState;
   if (me.isPending || (me.data === undefined && me.isFetching)) {

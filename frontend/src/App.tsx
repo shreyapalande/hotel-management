@@ -1,18 +1,33 @@
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes } from "react-router";
 
+import { AppLayout } from "./components/AppLayout";
 import { NotFoundPage } from "./components/NotFoundPage";
 import { GuestOnly } from "./features/auth/GuestOnly";
 import { LoginPage } from "./features/auth/LoginPage";
 import { RegisterPage } from "./features/auth/RegisterPage";
 import { RequireAuth } from "./features/auth/RequireAuth";
-import { HomePage } from "./features/home/HomePage";
+import { AcceptInvitePage } from "./features/invitations/AcceptInvitePage";
+import { PropertiesPage } from "./features/properties/PropertiesPage";
+import { PropertyLayout } from "./features/properties/PropertyLayout";
+import { TodayPage } from "./features/properties/TodayPage";
+import { TeamPage } from "./features/team/TeamPage";
 
 /** The routes only: main.tsx adds the browser router and providers, tests a memory router. */
 function App() {
   return (
     <Routes>
       <Route element={<RequireAuth />}>
-        <Route index element={<HomePage />} />
+        <Route element={<AppLayout />}>
+          <Route index element={<Navigate to="/properties" replace />} />
+          <Route path="properties" element={<PropertiesPage />} />
+          <Route path="p/:pid" element={<PropertyLayout />}>
+            <Route index element={<TodayPage />} />
+            <Route path="members" element={<TeamPage />} />
+          </Route>
+          {/* Behind RequireAuth: a logged-out invitee goes to /login and comes
+              back here, hash (the token) included. */}
+          <Route path="invite" element={<AcceptInvitePage />} />
+        </Route>
       </Route>
       <Route element={<GuestOnly />}>
         <Route path="login" element={<LoginPage />} />

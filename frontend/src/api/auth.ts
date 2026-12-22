@@ -1,15 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { setAccessToken } from "./accessToken";
-import { ApiError, apiFetch } from "./client";
-
-/** GET /api/v1/users/me (UserResponse). */
-export type User = {
-  id: number;
-  email: string;
-  full_name: string;
-  created_at: string;
-};
+import { ApiError, apiFetch, jsonRequest } from "./client";
+import type { LoginInput, RegisterInput, TokenResponse, User } from "./types";
 
 export const meQueryKey = ["me"] as const;
 
@@ -42,15 +35,6 @@ export function useMe() {
   });
 }
 
-/** POST /api/v1/auth/login (LoginRequest). */
-export type LoginInput = { email: string; password: string };
-
-/** POST /api/v1/auth/register (RegisterRequest). */
-export type RegisterInput = { email: string; password: string; full_name: string };
-
-/** Login's and register's answer; they also set the refresh cookie. */
-type TokenResponse = { access_token: string; token_type: "bearer" };
-
 /**
  * Start a session with a token from login or register.
  *
@@ -67,19 +51,15 @@ async function startSession(queryClient: QueryClient, accessToken: string): Prom
   queryClient.setQueryData(meQueryKey, user);
 }
 
-function postJson<T>(path: `/api/${string}`, body: unknown): Promise<T> {
-  return apiFetch<T>(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
-
 export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: LoginInput) => {
-      const tokens = await postJson<TokenResponse>("/api/v1/auth/login", input);
+      // Login's and register's answer; they also set the refresh cookie.
+      const tokens = await apiFetch<TokenResponse>(
+        "/api/v1/auth/login",
+        jsonRequest("POST", input),
+      );
       await startSession(queryClient, tokens.access_token);
     },
   });
@@ -89,10 +69,27 @@ export function useRegister() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: RegisterInput) => {
-      const tokens = await postJson<TokenResponse>("/api/v1/auth/register", input);
+      const tokens = await apiFetch<TokenResponse>(
+        "/api/v1/auth/register",
+        jsonRequest("POST", input),
+      );
       await startSession(queryClient, tokens.access_token);
     },
   });
+}
+
+/**
+ * Forget everything cached for the user whose session just ended (logout, or
+ * a refresh that failed mid-session), so the next person to log in on this
+ * browser never sees it, not even for a frame.
+ *
+ * "me" is set to null rather than removed: an empty "me" would refetch (one
+ * /me and one /refresh request, and a loading screen) only to learn nobody is
+ * logged in.
+ */
+export function endSession(queryClient: QueryClient): void {
+  queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== meQueryKey[0] });
+  queryClient.setQueryData(meQueryKey, null);
 }
 
 export function useLogout() {
@@ -107,11 +104,7 @@ export function useLogout() {
         // Done the other way round, something could ask for a refresh while
         // the cookie is still valid and log the user straight back in.
         setAccessToken(null);
-        // Drop the previous user's cached data. "me" is set to null rather
-        // than removed: an empty "me" would refetch (one /me and one /refresh
-        // request, and a loading screen) only to learn nobody is logged in.
-        queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== meQueryKey[0] });
-        queryClient.setQueryData(meQueryKey, null);
+        endSession(queryClient);
       }
     },
   });

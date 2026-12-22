@@ -41,6 +41,7 @@ Frontend (run in frontend/):
 - `npm run build`: type check (tsc -b) + production build
 - `npm run lint`: ESLint
 - `npm run format` / `npm run format:check`: Prettier
+- Run frontend tests from PowerShell or the VS Code terminal. Git Bash breaks Vitest (drive-letter case).
 
 ## Conventions
 
@@ -97,28 +98,49 @@ Frontend (run in frontend/):
 - When you choose between options, name the alternative and why not.
 - Say when you're unsure about a library API, and check the docs.
 
-## Current work: next plan, auth (branch feat/auth)
+## Week 3: properties, roles, team (branch: feat/properties-team)
 
-Done when: I can register on the live site, reload and stay logged in, and log out.
+Goal: invite a 2nd account as Viewer; it sees the property but gets 403 on changes.
 
-Design:
+### Data
 
-- Access token: JWT (pyjwt, HS256, 15 min), sub = str(user_id), type="access". Kept in memory in the frontend, never localStorage.
-- Refresh token: secrets.token_urlsafe(32), 14 days, stored only as a SHA-256 hash in refresh_tokens. Sent as an httpOnly cookie: SameSite=Lax, Secure (COOKIE_SECURE), Path=/api/v1/auth.
-- Every refresh rotates the token. A revoked token used again revokes all of that user's tokens.
-- Passwords: pwdlib Argon2, 8-128 chars. Login gives one error for a wrong password and an unknown email, with a dummy hash check.
-- Endpoints: POST /api/v1/auth/register, login, refresh, logout; GET /api/v1/users/me.
+- properties: name, timezone (default UTC), min_nights, max_nights, max_guests_per_booking, breakfast_price Numeric(10,2)/Decimal. CHECKs on nights and price. No slug.
+- memberships: UNIQUE(user_id, property_id); partial unique index on property_id WHERE role='owner'.
+- invitations: token stored as SHA-256 hash, 7-day expiry, CHECK role <> 'owner', one open invite per (property_id, email).
+- Role column: Enum(Role, native_enum=False, create_constraint=True, values_callable=..., name="role"). Never a native PG enum.
 
-Steps (one at a time, wait for my OK):
+### Permissions
 
-1. Settings: JWT_SECRET, ACCESS_TOKEN_MINUTES, REFRESH_TOKEN_DAYS, COOKIE_SECURE
-2. pytest setup: hotel_test DB, migrations once, each test rolled back (join_transaction_mode="create_savepoint"), httpx AsyncClient
-3. refresh_tokens model and migration (I write it)
-4. core/security.py: hashing and tokens (I write it)
-5. services/auth.py: register, authenticate, rotate, revoke (I write it)
-6. Routers (you) and get_current_user (I write it), plus auth tests
-7. apiFetch: Bearer header, refresh once on 401 with one shared in-flight promise, retry once (I write it)
-8. AuthProvider, RequireAuth, login/register pages (React Hook Form + Zod), shared Loading/Empty/Error components
-9. Deploy: set JWT_SECRET and COOKIE_SECURE on Render before merging
+- app/core/permissions.py holds Role, Permission, ROLE_PERMISSIONS, ROLE_RANK, assignable_roles. The only place roles map to permissions.
+- Code checks permissions, never role names.
+- require_permission(perm) in app/api/deps.py returns the Membership. Non-member or missing property: the same 404. Member without the permission: 403.
+- Path param is always `property_id`.
+- Every query inside a property filters by property_id AND the id.
 
-For steps marked "I write it": don't write the code. Review mine and explain the bugs.
+### Role rules
+
+- You can assign only roles below your own rank (Owner: manager/front_desk/viewer; Manager: front_desk/viewer).
+- No changing your own role. The Owner can't be removed or demoted.
+
+### Invitations
+
+- Link: /invite#<token>. The token is sent in the request body (POST /invitations/preview, /invitations/accept), never in a URL path, never logged.
+- Accept: logged in, emails must match, row locked with_for_update, catch IntegrityError (don't check first).
+- Re-invite revokes the old open invite.
+
+### Frontend
+
+- Types generated with openapi-typescript (npm run gen:api). Don't hand-write API types.
+- GET /properties/{id}/me gives role, permissions, assignable_roles → PropertyContext → usePermission().
+- Hidden buttons are for UX only; the backend is the guard.
+- Logout and a failed refresh call queryClient.clear().
+- RequireAuth keeps pathname + search + hash in `from`.
+
+### Tests
+
+- Permission matrix: every route under /properties/{property_id} × (owner, manager, front_desk, viewer, outsider). A route coverage test fails if a route has no matrix row.
+- Frontend: React Testing Library + MSW, a new QueryClient per test.
+
+### Deferred
+
+- Property delete and ownership transfer: week 6. Email sending: phase 3.

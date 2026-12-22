@@ -5,12 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAccessToken, setAccessToken } from "./api/accessToken";
 import { meQueryKey } from "./api/auth";
+import { propertyKeys } from "./api/properties";
 import { authBackend, ME, newSession, REFRESH } from "./test/authBackend";
 import { afterPendingCallbacks, callsTo } from "./test/fakeBackend";
 import { renderApp } from "./test/renderApp";
 
+/** Home is the properties page ("/" redirects there). */
 function findHome() {
-  return screen.findByRole("heading", { name: "Hello, Ada Lovelace" });
+  return screen.findByRole("heading", { name: "Your properties" });
 }
 
 function findLogin() {
@@ -101,6 +103,20 @@ describe("routing", () => {
     act(() => setAccessToken(null));
 
     await findLogin();
+  });
+
+  it("clears the cached data when the session ends mid-way, like logout", async () => {
+    authBackend(newSession({ cookieValid: true }));
+    const queryClient = renderApp();
+    await findHome();
+    queryClient.setQueryData(propertyKeys.list(), [{ id: 1, name: "Ada's lodge", role: "owner" }]);
+
+    act(() => setAccessToken(null));
+
+    await findLogin();
+    // The next person to log in on this browser must not see Ada's properties.
+    expect(queryClient.getQueryData(propertyKeys.list())).toBeUndefined();
+    expect(queryClient.getQueryData(meQueryKey)).toBeNull();
   });
 });
 
