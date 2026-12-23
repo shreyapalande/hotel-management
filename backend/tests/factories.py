@@ -3,12 +3,13 @@ commit; each test's transaction is rolled back at the end anyway."""
 
 import secrets
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Role
 from app.core.security import create_access_token
-from app.models import Invitation, Membership, Property, User
+from app.models import Cabin, Guest, Invitation, Membership, Property, User
 
 
 async def make_user(db: AsyncSession, email: str, full_name: str | None = None) -> User:
@@ -48,6 +49,42 @@ async def make_invitation(
     db.add(invitation)
     await db.flush()
     return invitation
+
+
+async def make_cabin(
+    db: AsyncSession,
+    prop: Property,
+    name: str = "Cabin 1",
+    *,
+    max_capacity: int = 2,
+    regular_price: Decimal = Decimal("100.00"),
+    discount: Decimal = Decimal("0.00"),
+) -> Cabin:
+    cabin = Cabin(
+        property_id=prop.id,
+        name=name,
+        max_capacity=max_capacity,
+        regular_price=regular_price,
+        discount=discount,
+    )
+    db.add(cabin)
+    await db.flush()
+    return cabin
+
+
+async def make_guest(
+    db: AsyncSession,
+    prop: Property,
+    full_name: str = "Ann Lee",
+    *,
+    email: str | None = None,
+    phone: str | None = None,
+) -> Guest:
+    # No email by default, so two guests never clash on it by accident.
+    guest = Guest(property_id=prop.id, full_name=full_name, email=email, phone=phone)
+    db.add(guest)
+    await db.flush()
+    return guest
 
 
 def auth_headers(user: User) -> dict[str, str]:
