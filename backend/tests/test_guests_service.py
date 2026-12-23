@@ -178,3 +178,13 @@ async def test_update_of_another_propertys_guest_is_not_found(
         )
     name = await db_session.scalar(select(Guest.full_name).where(Guest.id == world.other_guest.id))
     assert name == "Ann Other"
+
+
+async def test_search_treats_percent_and_underscore_as_plain_text(
+    db_session: AsyncSession, world: World
+) -> None:
+    await create_guest(db_session, world.prop.id, GuestCreate(full_name="100% Bob"))
+    await create_guest(db_session, world.prop.id, GuestCreate(full_name="axb"))
+    assert await _names(db_session, world, q="%") == ["100% Bob"]
+    # Unescaped, "_" would match the "x" in "axb".
+    assert await _names(db_session, world, q="a_b") == []

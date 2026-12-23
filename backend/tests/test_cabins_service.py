@@ -48,8 +48,15 @@ async def world(db_session: AsyncSession) -> World:
 
 
 async def _names(db: AsyncSession, world: World, **params: object) -> list[str]:
-    rows, _ = await list_cabins(db, world.prop.id, CabinListParams.model_validate(params))
-    return [c.name for c in rows]
+    names, _ = await _names_and_total(db, world, **params)
+    return names
+
+
+async def _names_and_total(
+    db: AsyncSession, world: World, **params: object
+) -> tuple[list[str], int]:
+    rows, total = await list_cabins(db, world.prop.id, CabinListParams.model_validate(params))
+    return [c.name for c in rows], total
 
 
 # --- list ---
@@ -64,13 +71,36 @@ async def test_default_list_shows_active_cabins_of_this_property(
 
 
 async def test_status_filter(db_session: AsyncSession, world: World) -> None:
-    assert await _names(db_session, world, status="archived") == ["C"]
-    assert await _names(db_session, world, status="all") == ["A", "B", "C"]
+    # total counts what the filter keeps, not every cabin of the property.
+    assert await _names_and_total(db_session, world, status="archived") == (["C"], 1)
+    assert await _names_and_total(db_session, world, status="all") == (["A", "B", "C"], 3)
 
 
 async def test_discount_filter(db_session: AsyncSession, world: World) -> None:
-    assert await _names(db_session, world, has_discount=True) == ["A"]
-    assert await _names(db_session, world, has_discount=False) == ["B"]
+    assert await _names_and_total(db_session, world, has_discount=True) == (["A"], 1)
+    assert await _names_and_total(db_session, world, has_discount=False) == (["B"], 1)
+
+
+@pytest.mark.parametrize(
+    ("sort", "expected"),
+    [
+        ("name", ["A", "B", "D"]),
+        ("-name", ["D", "B", "A"]),
+        ("price", ["B", "D", "A"]),  # the guest pays 100, 120, 150
+        ("-price", ["A", "D", "B"]),
+        ("capacity", ["D", "A", "B"]),  # 2, 4, 6
+        ("-capacity", ["B", "A", "D"]),
+    ],
+)
+async def test_every_sort_key_in_both_directions(
+    db_session: AsyncSession, world: World, sort: str, expected: list[str]
+) -> None:
+    # Each key gives a different order, so a sort on the wrong column fails.
+    world.discounted.max_capacity = 4
+    world.plain.max_capacity = 6
+    await make_cabin(db_session, world.prop, "D", max_capacity=2, regular_price=Decimal(120))
+
+    assert await _names(db_session, world, sort=sort) == expected
 
 
 async def test_price_sort_uses_what_the_guest_pays(db_session: AsyncSession, world: World) -> None:
@@ -112,6 +142,32 @@ async def test_update_checks_discount_against_the_merged_price(
         await update_cabin(
             db_session, world.prop.id, world.discounted.id, CabinUpdate(regular_price=Decimal(40))
         )
+
+
+async def test_update_checks_discount_against_the_stored_price(
+    db_session: AsyncSession, world: World
+) -> None:
+    # Only the discount is sent; the stored price of 200 makes it invalid.
+    with pytest.raises(DiscountExceedsPriceError):
+        await update_cabin(
+            db_session, world.prop.id, world.discounted.id, CabinUpdate(discount=Decimal(250))
+        )
+
+
+async def test_update_checks_price_and_discount_sent_together(
+    db_session: AsyncSession, world: World
+) -> None:
+    # The price alone would fail against the stored 50 discount; the discount
+    # of 10 is fine on its own. Together they are valid, so the check must use
+    # the sent discount, not the stored one.
+    cabin = await update_cabin(
+        db_session,
+        world.prop.id,
+        world.discounted.id,
+        CabinUpdate(regular_price=Decimal(40), discount=Decimal(10)),
+    )
+    assert cabin.regular_price == Decimal("40.00")
+    assert cabin.discount == Decimal("10.00")
 
 
 async def test_update_changes_only_the_sent_fields(db_session: AsyncSession, world: World) -> None:
@@ -167,3 +223,22 @@ async def test_archive_and_restore_of_another_propertys_cabin_are_not_found(
         await archive_cabin(db_session, world.prop.id, world.other_cabin.id)
     with pytest.raises(CabinNotFoundError):
         await restore_cabin(db_session, world.prop.id, world.other_cabin.id)
+
+
+async def test_pages_do_not_overlap_when_prices_are_equal(db_session: AsyncSession) -> None:
+    owner = await make_user(db_session, "pages@example.com")
+    prop = await make_property(db_session, owner)
+    # All at make_cabin's default price, so every row ties on the sort key.
+    ids: set[int] = set()
+    for i in range(5):
+        ids.add((await make_cabin(db_session, prop, f"Cabin {i}")).id)
+
+    seen: list[int] = []
+    for page in range(1, 4):
+        rows, total = await list_cabins(
+            db_session, prop.id, CabinListParams(sort="price", page=page, page_size=2)
+        )
+        seen.extend(c.id for c in rows)
+        assert total == 5  # every match, whatever the page
+    assert len(seen) == 5  # no cabin on two pages
+    assert set(seen) == ids  # no cabin on none
