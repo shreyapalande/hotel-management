@@ -17,8 +17,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import ROLE_PERMISSIONS, Permission, Role
 from app.main import create_app
-from app.models import Invitation, Membership, Property, User
-from tests.factories import add_member, auth_headers, make_invitation, make_property, make_user
+from app.models import Cabin, Invitation, Membership, Property, User
+from tests.factories import (
+    add_member,
+    auth_headers,
+    make_cabin,
+    make_invitation,
+    make_property,
+    make_user,
+)
 
 PREFIX = "/api/v1/properties/{property_id}"
 
@@ -78,6 +85,38 @@ ACTIONS = [
         Permission.MEMBER_INVITE,
         204,
     ),
+    Action("list cabins", "GET", f"{PREFIX}/cabins", Permission.CABIN_READ, 200),
+    Action(
+        "create cabin",
+        "POST",
+        f"{PREFIX}/cabins",
+        Permission.CABIN_WRITE,
+        201,
+        {"name": "New Cabin", "max_capacity": 2, "regular_price": "100.00"},
+    ),
+    Action("get cabin", "GET", f"{PREFIX}/cabins/{{cabin_id}}", Permission.CABIN_READ, 200),
+    Action(
+        "update cabin",
+        "PATCH",
+        f"{PREFIX}/cabins/{{cabin_id}}",
+        Permission.CABIN_WRITE,
+        200,
+        {"max_capacity": 3},
+    ),
+    Action(
+        "archive cabin",
+        "DELETE",
+        f"{PREFIX}/cabins/{{cabin_id}}",
+        Permission.CABIN_WRITE,
+        204,
+    ),
+    Action(
+        "restore cabin",
+        "POST",
+        f"{PREFIX}/cabins/{{cabin_id}}/restore",
+        Permission.CABIN_WRITE,
+        200,
+    ),
 ]
 CALLERS: list[Role | None] = [Role.OWNER, Role.MANAGER, Role.FRONT_DESK, Role.VIEWER, None]
 
@@ -88,6 +127,7 @@ class World:
     callers: dict[Role, User]  # one member per role
     target: User  # a Viewer, the {user_id} the member routes act on
     invitation: Invitation  # open, for a Viewer: the {invitation_id}
+    cabin: Cabin  # the {cabin_id}
     outsider: User  # owns other_prop, not a member of prop
     other_prop: Property
     other_viewer: Membership  # for the cross-tenant tests
@@ -98,6 +138,7 @@ class World:
             property_id=(prop or self.prop).id,
             user_id=self.target.id,
             invitation_id=self.invitation.id,
+            cabin_id=self.cabin.id,
         )
 
 
@@ -112,6 +153,7 @@ async def world(db_session: AsyncSession) -> World:
     target = await make_user(db_session, "target@example.com")
     await add_member(db_session, prop, target, Role.VIEWER)
     invitation = await make_invitation(db_session, prop, "invited@example.com")
+    cabin = await make_cabin(db_session, prop)
 
     outsider = await make_user(db_session, "outsider@example.com")
     other_prop = await make_property(db_session, outsider, "Other Hotel")
@@ -125,6 +167,7 @@ async def world(db_session: AsyncSession) -> World:
         callers=callers,
         target=target,
         invitation=invitation,
+        cabin=cabin,
         outsider=outsider,
         other_prop=other_prop,
         other_viewer=other_viewer,
