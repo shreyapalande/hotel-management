@@ -11,19 +11,8 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Role
-from app.core.security import create_access_token
-from app.models import Invitation, Membership, Property, User
-
-
-def _auth(user: User) -> dict[str, str]:
-    return {"Authorization": f"Bearer {create_access_token(user.id)}"}
-
-
-async def _user(db: AsyncSession, email: str, full_name: str) -> User:
-    user = User(email=email, password_hash="x", full_name=full_name)
-    db.add(user)
-    await db.flush()
-    return user
+from app.models import Invitation, Property, User
+from tests.factories import add_member, auth_headers, make_property, make_user
 
 
 @dataclass
@@ -45,28 +34,26 @@ class World:
 
 @pytest.fixture
 async def world(db_session: AsyncSession) -> World:
-    lodge = Property(name="Lakeside Lodge")
+    alice = await make_user(db_session, "alice@example.com", "Alice")
+    bob = await make_user(db_session, "bob@example.com", "Bob")
+    carol = await make_user(db_session, "carol@example.com", "Carol")
+    dave = await make_user(db_session, "dave@example.com", "Dave")
+    lodge = await make_property(db_session, alice, "Lakeside Lodge")
+    # Not make_property: the other hotel has a Viewer and no Owner.
     other = Property(name="Other Hotel")
-    db_session.add_all([lodge, other])
+    db_session.add(other)
     await db_session.flush()
-    alice = await _user(db_session, "alice@example.com", "Alice")
-    bob = await _user(db_session, "bob@example.com", "Bob")
-    carol = await _user(db_session, "carol@example.com", "Carol")
-    dave = await _user(db_session, "dave@example.com", "Dave")
-    db_session.add_all(
-        [
-            Membership(user_id=alice.id, property_id=lodge.id, role=Role.OWNER),
-            Membership(user_id=carol.id, property_id=lodge.id, role=Role.VIEWER),
-            Membership(user_id=dave.id, property_id=other.id, role=Role.VIEWER),
-        ]
-    )
+    await add_member(db_session, lodge, carol, Role.VIEWER)
+    await add_member(db_session, other, dave, Role.VIEWER)
     await db_session.commit()
     return World(lodge=lodge, alice=alice, bob=bob, carol=carol, dave=dave)
 
 
 async def _invite(client: AsyncClient, world: World, email: str, role: str = "viewer") -> str:
     response = await client.post(
-        world.invitations_url, json={"email": email, "role": role}, headers=_auth(world.alice)
+        world.invitations_url,
+        json={"email": email, "role": role},
+        headers=auth_headers(world.alice),
     )
     assert response.status_code == 201, response.text
     token: str = response.json()["token"]
@@ -80,7 +67,7 @@ async def test_invite_preview_accept_flow(client: AsyncClient, world: World) -> 
     old_token = await _invite(client, world, "bob@example.com")
 
     preview = await client.post(
-        "/api/v1/invitations/preview", json={"token": old_token}, headers=_auth(world.bob)
+        "/api/v1/invitations/preview", json={"token": old_token}, headers=auth_headers(world.bob)
     )
     assert preview.status_code == 200
     assert preview.json()["property_name"] == "Lakeside Lodge"
@@ -90,25 +77,25 @@ async def test_invite_preview_accept_flow(client: AsyncClient, world: World) -> 
     # Re-invite: the old link stops working, the new one works.
     new_token = await _invite(client, world, "bob@example.com")
     stale = await client.post(
-        "/api/v1/invitations/accept", json={"token": old_token}, headers=_auth(world.bob)
+        "/api/v1/invitations/accept", json={"token": old_token}, headers=auth_headers(world.bob)
     )
     assert stale.status_code == 404
     assert stale.json()["error"]["code"] == "INVITATION_NOT_FOUND"
 
     accepted = await client.post(
-        "/api/v1/invitations/accept", json={"token": new_token}, headers=_auth(world.bob)
+        "/api/v1/invitations/accept", json={"token": new_token}, headers=auth_headers(world.bob)
     )
     assert accepted.status_code == 200
     assert accepted.json() == {"property_id": world.lodge.id, "role": "viewer"}
 
-    mine = await client.get("/api/v1/properties", headers=_auth(world.bob))
+    mine = await client.get("/api/v1/properties", headers=auth_headers(world.bob))
     assert [(p["name"], p["role"]) for p in mine.json()] == [("Lakeside Lodge", "viewer")]
 
     # Now a Viewer: can't invite.
     forbidden = await client.post(
         world.invitations_url,
         json={"email": "eve@example.com", "role": "viewer"},
-        headers=_auth(world.bob),
+        headers=auth_headers(world.bob),
     )
     assert forbidden.status_code == 403
     assert forbidden.json()["error"]["code"] == "PERMISSION_DENIED"
@@ -121,7 +108,7 @@ async def test_inviting_as_owner_is_403(client: AsyncClient, world: World) -> No
     response = await client.post(
         world.invitations_url,
         json={"email": "bob@example.com", "role": "owner"},
-        headers=_auth(world.alice),
+        headers=auth_headers(world.alice),
     )
 
     assert response.status_code == 403
@@ -132,7 +119,7 @@ async def test_inviting_a_member_is_409(client: AsyncClient, world: World) -> No
     response = await client.post(
         world.invitations_url,
         json={"email": "Carol@Example.com", "role": "viewer"},
-        headers=_auth(world.alice),
+        headers=auth_headers(world.alice),
     )
 
     assert response.status_code == 409
@@ -142,7 +129,7 @@ async def test_inviting_a_member_is_409(client: AsyncClient, world: World) -> No
 async def test_token_only_in_create_response(client: AsyncClient, world: World) -> None:
     await _invite(client, world, "bob@example.com")
 
-    listed = await client.get(world.invitations_url, headers=_auth(world.alice))
+    listed = await client.get(world.invitations_url, headers=auth_headers(world.alice))
 
     assert listed.status_code == 200
     [item] = listed.json()
@@ -153,14 +140,14 @@ async def test_token_only_in_create_response(client: AsyncClient, world: World) 
 
 async def test_revoke_removes_from_open_list(client: AsyncClient, world: World) -> None:
     await _invite(client, world, "bob@example.com")
-    [item] = (await client.get(world.invitations_url, headers=_auth(world.alice))).json()
+    [item] = (await client.get(world.invitations_url, headers=auth_headers(world.alice))).json()
 
     response = await client.delete(
-        f"{world.invitations_url}/{item['id']}", headers=_auth(world.alice)
+        f"{world.invitations_url}/{item['id']}", headers=auth_headers(world.alice)
     )
 
     assert response.status_code == 204
-    assert (await client.get(world.invitations_url, headers=_auth(world.alice))).json() == []
+    assert (await client.get(world.invitations_url, headers=auth_headers(world.alice))).json() == []
 
 
 async def test_accept_errors_are_reported(
@@ -169,18 +156,20 @@ async def test_accept_errors_are_reported(
     accept = "/api/v1/invitations/accept"
     token = await _invite(client, world, "bob@example.com")
 
-    wrong_account = await client.post(accept, json={"token": token}, headers=_auth(world.dave))
+    wrong_account = await client.post(
+        accept, json={"token": token}, headers=auth_headers(world.dave)
+    )
     assert wrong_account.status_code == 403
     assert wrong_account.json()["error"]["code"] == "INVITATION_EMAIL_MISMATCH"
 
-    unknown = await client.post(accept, json={"token": "nope"}, headers=_auth(world.bob))
+    unknown = await client.post(accept, json={"token": "nope"}, headers=auth_headers(world.bob))
     assert unknown.status_code == 404
 
     await db_session.execute(
         update(Invitation).values(expires_at=datetime.now(UTC) - timedelta(minutes=1))
     )
     await db_session.commit()
-    expired = await client.post(accept, json={"token": token}, headers=_auth(world.bob))
+    expired = await client.post(accept, json={"token": token}, headers=auth_headers(world.bob))
     assert expired.status_code == 410
     assert expired.json()["error"]["code"] == "INVITATION_EXPIRED"
 
@@ -188,9 +177,9 @@ async def test_accept_errors_are_reported(
 async def test_accept_twice_is_409(client: AsyncClient, world: World) -> None:
     accept = "/api/v1/invitations/accept"
     token = await _invite(client, world, "bob@example.com")
-    await client.post(accept, json={"token": token}, headers=_auth(world.bob))
+    await client.post(accept, json={"token": token}, headers=auth_headers(world.bob))
 
-    again = await client.post(accept, json={"token": token}, headers=_auth(world.bob))
+    again = await client.post(accept, json={"token": token}, headers=auth_headers(world.bob))
 
     assert again.status_code == 409
     assert again.json()["error"]["code"] == "INVITATION_USED"
@@ -203,7 +192,7 @@ async def test_invitee_routes_need_login_and_a_sane_token(
     assert no_login.status_code == 401
 
     too_long = await client.post(
-        "/api/v1/invitations/preview", json={"token": "x" * 101}, headers=_auth(world.bob)
+        "/api/v1/invitations/preview", json={"token": "x" * 101}, headers=auth_headers(world.bob)
     )
     assert too_long.status_code == 422
 
@@ -212,7 +201,7 @@ async def test_invitee_routes_need_login_and_a_sane_token(
 
 
 async def test_list_members(client: AsyncClient, world: World) -> None:
-    response = await client.get(world.members_url, headers=_auth(world.carol))
+    response = await client.get(world.members_url, headers=auth_headers(world.carol))
 
     assert response.status_code == 200
     assert [(m["full_name"], m["email"], m["role"]) for m in response.json()] == [
@@ -224,15 +213,19 @@ async def test_list_members(client: AsyncClient, world: World) -> None:
 async def test_change_role_and_remove(client: AsyncClient, world: World) -> None:
     url = f"{world.members_url}/{world.carol.id}"
 
-    changed = await client.patch(url, json={"role": "front_desk"}, headers=_auth(world.alice))
+    changed = await client.patch(
+        url, json={"role": "front_desk"}, headers=auth_headers(world.alice)
+    )
     assert changed.status_code == 200
     assert changed.json()["role"] == "front_desk"
     assert changed.json()["user_id"] == world.carol.id
 
-    removed = await client.delete(url, headers=_auth(world.alice))
+    removed = await client.delete(url, headers=auth_headers(world.alice))
     assert removed.status_code == 204
     # Carol is no longer a member: the property itself is now a 404 for her.
-    gone = await client.get(f"/api/v1/properties/{world.lodge.id}", headers=_auth(world.carol))
+    gone = await client.get(
+        f"/api/v1/properties/{world.lodge.id}", headers=auth_headers(world.carol)
+    )
     assert gone.status_code == 404
 
 
@@ -240,7 +233,7 @@ async def test_member_of_another_property_is_404(client: AsyncClient, world: Wor
     response = await client.patch(
         f"{world.members_url}/{world.dave.id}",
         json={"role": "front_desk"},
-        headers=_auth(world.alice),
+        headers=auth_headers(world.alice),
     )
 
     assert response.status_code == 404
@@ -250,7 +243,7 @@ async def test_member_of_another_property_is_404(client: AsyncClient, world: Wor
 async def test_removing_yourself_is_reported(client: AsyncClient, world: World) -> None:
     # Alice is the Owner too; the self rule is checked first.
     response = await client.delete(
-        f"{world.members_url}/{world.alice.id}", headers=_auth(world.alice)
+        f"{world.members_url}/{world.alice.id}", headers=auth_headers(world.alice)
     )
 
     assert response.status_code == 403

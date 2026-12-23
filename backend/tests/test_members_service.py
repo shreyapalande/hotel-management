@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.core.permissions import Role
-from app.models import Membership, Property, User
+from app.models import Membership, Property
 from app.services.members import (
     CannotChangeOwnRoleError,
     CannotRemoveOwnerError,
@@ -20,6 +20,7 @@ from app.services.members import (
     list_members,
     remove_member,
 )
+from tests.factories import add_member, make_user
 
 
 @dataclass
@@ -30,13 +31,8 @@ class World:
 
 
 async def _member(db: AsyncSession, prop: Property, name: str, role: Role) -> Membership:
-    user = User(email=f"{name}@example.com", password_hash="x", full_name=name)
-    db.add(user)
-    await db.flush()
-    membership = Membership(user_id=user.id, property_id=prop.id, role=role)
-    db.add(membership)
-    await db.flush()
-    return membership
+    user = await make_user(db, f"{name}@example.com", name)
+    return await add_member(db, prop, user, role)
 
 
 @pytest.fixture

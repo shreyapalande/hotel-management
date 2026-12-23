@@ -78,6 +78,9 @@ ROLE_RANK: Final[dict[Role, int]] = {
 }
 
 
+# Depends on member.invite. Inviting, revoking an invite, changing a role and
+# removing a member all check this list, so a role without member.invite can
+# do none of them, even if it holds member.change_role or member.remove.
 def assignable_roles(role: Role) -> list[Role]:
     """Roles this role may grant: every role ranked below it, highest first.
 

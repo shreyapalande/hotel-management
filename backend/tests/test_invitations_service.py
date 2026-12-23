@@ -24,6 +24,7 @@ from app.services.invitations import (
     revoke_invitation,
 )
 from app.services.members import RoleNotAssignableError
+from tests.factories import add_member, make_user
 
 
 @dataclass
@@ -36,20 +37,6 @@ class World:
     stranger: User  # a different account
 
 
-async def _user(db: AsyncSession, email: str) -> User:
-    user = User(email=email, password_hash="x", full_name=email)
-    db.add(user)
-    await db.flush()
-    return user
-
-
-async def _member(db: AsyncSession, prop: Property, user: User, role: Role) -> Membership:
-    membership = Membership(user_id=user.id, property_id=prop.id, role=role)
-    db.add(membership)
-    await db.flush()
-    return membership
-
-
 @pytest.fixture
 async def world(db_session: AsyncSession) -> World:
     lodge = Property(name="Lakeside Lodge")
@@ -58,17 +45,17 @@ async def world(db_session: AsyncSession) -> World:
     await db_session.flush()
     return World(
         lodge=lodge,
-        owner=await _member(
-            db_session, lodge, await _user(db_session, "o@example.com"), Role.OWNER
+        owner=await add_member(
+            db_session, lodge, await make_user(db_session, "o@example.com"), Role.OWNER
         ),
-        manager=await _member(
-            db_session, lodge, await _user(db_session, "m@example.com"), Role.MANAGER
+        manager=await add_member(
+            db_session, lodge, await make_user(db_session, "m@example.com"), Role.MANAGER
         ),
-        other_owner=await _member(
-            db_session, other, await _user(db_session, "x@example.com"), Role.OWNER
+        other_owner=await add_member(
+            db_session, other, await make_user(db_session, "x@example.com"), Role.OWNER
         ),
-        invitee=await _user(db_session, "new@example.com"),
-        stranger=await _user(db_session, "stranger@example.com"),
+        invitee=await make_user(db_session, "new@example.com"),
+        stranger=await make_user(db_session, "stranger@example.com"),
     )
 
 
@@ -207,7 +194,7 @@ async def test_accept_when_already_member_is_409(db_session: AsyncSession, world
     # Invited first, made a member another way before accepting: the
     # UNIQUE(user_id, property_id) constraint decides.
     _, token = await create_invitation(db_session, world.owner, "new@example.com", Role.VIEWER)
-    await _member(db_session, world.lodge, world.invitee, Role.FRONT_DESK)
+    await add_member(db_session, world.lodge, world.invitee, Role.FRONT_DESK)
 
     with pytest.raises(AlreadyMemberError):
         await accept_invitation(db_session, world.invitee, token)

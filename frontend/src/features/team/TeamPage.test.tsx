@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { gate } from "../../test/authBackend";
 import { callsTo, json, type fakeBackend } from "../../test/fakeBackend";
+import { errorOf } from "../../test/form";
 import {
   apiError,
   bodyOf,
@@ -32,12 +33,6 @@ function callsWith(
   path: string,
 ): RequestInit[] {
   return callsTo(fetchMock, path).filter((init) => init.method === method);
-}
-
-/** The error message linked to a field with aria-describedby, or null. */
-function errorOf(label: string): string | null {
-  const id = screen.getByLabelText(label).getAttribute("aria-describedby");
-  return id === null ? null : (document.getElementById(id)?.textContent ?? null);
 }
 
 describe("Team page", () => {

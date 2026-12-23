@@ -16,14 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Role
 from app.models import Invitation, Membership, Property, User
-
-
-async def _user(db: AsyncSession, email: str) -> User:
-    # Placeholder hash: these tests never log in.
-    user = User(email=email, password_hash="x", full_name=email)
-    db.add(user)
-    await db.flush()
-    return user
+from tests.factories import make_user
 
 
 def _invitation(prop: Property, email: str, invited_by: int | None = None) -> Invitation:
@@ -39,7 +32,7 @@ def _invitation(prop: Property, email: str, invited_by: int | None = None) -> In
 
 @pytest.fixture
 async def owner(db_session: AsyncSession) -> User:
-    return await _user(db_session, "owner@example.com")
+    return await make_user(db_session, "owner@example.com")
 
 
 @pytest.fixture
@@ -58,7 +51,7 @@ async def test_second_owner_is_rejected(
 ) -> None:
     db_session.add(Membership(user_id=owner.id, property_id=prop.id, role=Role.OWNER))
     await db_session.flush()
-    other = await _user(db_session, "other@example.com")
+    other = await make_user(db_session, "other@example.com")
 
     with pytest.raises(IntegrityError) as exc:
         async with db_session.begin_nested():
@@ -206,7 +199,7 @@ async def test_deleting_property_deletes_its_memberships_and_invitations(
 async def test_deleting_inviter_sets_invited_by_to_null(
     db_session: AsyncSession, owner: User, prop: Property
 ) -> None:
-    invitee = await _user(db_session, "invitee@example.com")
+    invitee = await make_user(db_session, "invitee@example.com")
     membership = Membership(
         user_id=invitee.id, property_id=prop.id, role=Role.VIEWER, invited_by=owner.id
     )

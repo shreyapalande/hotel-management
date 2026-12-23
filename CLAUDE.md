@@ -87,7 +87,8 @@ Frontend (run in frontend/):
 
 ## Workflow
 
--   - Work on a feature branch. Never commit to main directly.; commit messages: "feat: ...", "fix: ...", "chore: ..."
+- Work on a feature branch. Never commit to main directly.
+- Commit messages: "feat: ...", "fix: ...", "chore: ...", "test: ...", "docs: ..."
 - Run tests + lint before every commit
 
 ## How I want to work
@@ -98,18 +99,19 @@ Frontend (run in frontend/):
 - When you choose between options, name the alternative and why not.
 - Say when you're unsure about a library API, and check the docs.
 
-## Week 3: properties, roles, team (branch: feat/properties-team)
+## Progress
 
-Goal: invite a 2nd account as Viewer; it sees the property but gets 403 on changes.
+- Week 3: properties, roles, team. Done (PR #2).
+- Week 4: cabins and guests (branch: feat/cabins-guests). In progress.
 
-### Data
+## Data
 
 - properties: name, timezone (default UTC), min_nights, max_nights, max_guests_per_booking, breakfast_price Numeric(10,2)/Decimal. CHECKs on nights and price. No slug.
 - memberships: UNIQUE(user_id, property_id); partial unique index on property_id WHERE role='owner'.
 - invitations: token stored as SHA-256 hash, 7-day expiry, CHECK role <> 'owner', one open invite per (property_id, email).
 - Role column: Enum(Role, native_enum=False, create_constraint=True, values_callable=..., name="role"). Never a native PG enum.
 
-### Permissions
+## Permissions
 
 - app/core/permissions.py holds Role, Permission, ROLE_PERMISSIONS, ROLE_RANK, assignable_roles. The only place roles map to permissions.
 - Code checks permissions, never role names.
@@ -117,18 +119,18 @@ Goal: invite a 2nd account as Viewer; it sees the property but gets 403 on chang
 - Path param is always `property_id`.
 - Every query inside a property filters by property_id AND the id.
 
-### Role rules
+## Role rules
 
 - You can assign only roles below your own rank (Owner: manager/front_desk/viewer; Manager: front_desk/viewer).
 - No changing your own role. The Owner can't be removed or demoted.
 
-### Invitations
+## Invitations
 
 - Link: /invite#<token>. The token is sent in the request body (POST /invitations/preview, /invitations/accept), never in a URL path, never logged.
 - Accept: logged in, emails must match, row locked with_for_update, catch IntegrityError (don't check first).
 - Re-invite revokes the old open invite.
 
-### Frontend
+## Frontend
 
 - Types generated with openapi-typescript (npm run gen:api). Don't hand-write API types.
 - GET /properties/{id}/me gives role, permissions, assignable_roles → PropertyContext → usePermission().
@@ -136,11 +138,23 @@ Goal: invite a 2nd account as Viewer; it sees the property but gets 403 on chang
 - Logout and a failed refresh call queryClient.clear().
 - RequireAuth keeps pathname + search + hash in `from`.
 
-### Tests
+## Test rules
 
 - Permission matrix: every route under /properties/{property_id} × (owner, manager, front_desk, viewer, outsider). A route coverage test fails if a route has no matrix row.
 - Frontend: React Testing Library + MSW, a new QueryClient per test.
 
-### Deferred
+## Deferred
 
-- Property delete and ownership transfer: week 6. Email sending: phase 3.
+- Property delete and ownership transfer: week 6. Email sending: phase 3. Deleting guests: phase 2.
+
+## Week 4: cabins and guests (branch: feat/cabins-guests)
+
+Goal: Viewer browses cabins and guests; Front desk edits guests, not cabins; Manager edits both.
+
+- cabins: max_capacity >= 1, regular_price >= 0, 0 <= discount <= regular_price (named CHECKs); unique (property_id, lower(name)); UNIQUE(id, property_id).
+- guests: email nullable, UNIQUE(property_id, email); UNIQUE(id, property_id). Blank email/phone/nationality/notes are saved as NULL.
+- Cabins are archived (archived_at), never deleted; POST .../restore undoes it. Archived names stay reserved. No guest delete.
+- Lists: page + page_size (max 100), sort through an allow-list dict, always ending with id. Price sort uses regular_price - discount.
+- Guest search: ILIKE with autoescape on name, email, phone.
+- PATCH: explicit null gives 422 (except cabin image_url); discount checked on merged values, row locked.
+- Seed script refuses any non-local database. Frontend list state lives only in the URL.
