@@ -17,11 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import ROLE_PERMISSIONS, Permission, Role
 from app.main import create_app
-from app.models import Cabin, Invitation, Membership, Property, User
+from app.models import Cabin, Guest, Invitation, Membership, Property, User
 from tests.factories import (
     add_member,
     auth_headers,
     make_cabin,
+    make_guest,
     make_invitation,
     make_property,
     make_user,
@@ -117,6 +118,24 @@ ACTIONS = [
         Permission.CABIN_WRITE,
         200,
     ),
+    Action("list guests", "GET", f"{PREFIX}/guests", Permission.GUEST_READ, 200),
+    Action(
+        "create guest",
+        "POST",
+        f"{PREFIX}/guests",
+        Permission.GUEST_WRITE,
+        201,
+        {"full_name": "New Guest"},
+    ),
+    Action("get guest", "GET", f"{PREFIX}/guests/{{guest_id}}", Permission.GUEST_READ, 200),
+    Action(
+        "update guest",
+        "PATCH",
+        f"{PREFIX}/guests/{{guest_id}}",
+        Permission.GUEST_WRITE,
+        200,
+        {"phone": "+1 555 0100"},
+    ),
 ]
 CALLERS: list[Role | None] = [Role.OWNER, Role.MANAGER, Role.FRONT_DESK, Role.VIEWER, None]
 
@@ -128,6 +147,7 @@ class World:
     target: User  # a Viewer, the {user_id} the member routes act on
     invitation: Invitation  # open, for a Viewer: the {invitation_id}
     cabin: Cabin  # the {cabin_id}
+    guest: Guest  # the {guest_id}
     outsider: User  # owns other_prop, not a member of prop
     other_prop: Property
     other_viewer: Membership  # for the cross-tenant tests
@@ -139,6 +159,7 @@ class World:
             user_id=self.target.id,
             invitation_id=self.invitation.id,
             cabin_id=self.cabin.id,
+            guest_id=self.guest.id,
         )
 
 
@@ -154,6 +175,7 @@ async def world(db_session: AsyncSession) -> World:
     await add_member(db_session, prop, target, Role.VIEWER)
     invitation = await make_invitation(db_session, prop, "invited@example.com")
     cabin = await make_cabin(db_session, prop)
+    guest = await make_guest(db_session, prop)
 
     outsider = await make_user(db_session, "outsider@example.com")
     other_prop = await make_property(db_session, outsider, "Other Hotel")
@@ -168,6 +190,7 @@ async def world(db_session: AsyncSession) -> World:
         target=target,
         invitation=invitation,
         cabin=cabin,
+        guest=guest,
         outsider=outsider,
         other_prop=other_prop,
         other_viewer=other_viewer,
