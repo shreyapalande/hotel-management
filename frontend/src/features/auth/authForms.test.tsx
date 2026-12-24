@@ -18,6 +18,7 @@ import {
   TAKEN_EMAIL,
 } from "../../test/authBackend";
 import { callsTo, fakeBackend, json } from "../../test/fakeBackend";
+import { errorOf } from "../../test/form";
 import { renderApp } from "../../test/renderApp";
 
 let user: UserEvent;
@@ -33,12 +34,6 @@ afterEach(() => {
 
 function field(label: string): HTMLInputElement {
   return screen.getByLabelText<HTMLInputElement>(label);
-}
-
-/** The error message linked to a field with aria-describedby, or null. */
-function errorOf(label: string): string | null {
-  const id = field(label).getAttribute("aria-describedby");
-  return id === null ? null : (document.getElementById(id)?.textContent ?? null);
 }
 
 function bodyOf(init: RequestInit): unknown {

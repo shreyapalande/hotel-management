@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fakeBackend, json } from "./fakeBackend";
+import { fakeBackend, json, queriesTo } from "./fakeBackend";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -48,5 +48,23 @@ describe("fakeBackend", () => {
     expect(await bodyOf("/p/1")).toBe("exact, any method");
     expect(await bodyOf("/p/2")).toBe("pattern, GET");
     expect(await bodyOf("/p/2", { method: "PUT" })).toBe("pattern, any method");
+  });
+
+  it("matches the path alone and gives the query string to the route", async () => {
+    fakeBackend({ "GET /cabins": (_init, _params, query) => json(200, query.get("sort")) });
+    expect(await bodyOf("/cabins?page=2&sort=-price")).toBe("-price");
+    expect(await bodyOf("/cabins")).toBeNull();
+  });
+
+  it("lists the queries sent to a path with one method", async () => {
+    const fetchMock = fakeBackend({
+      "/cabins": () => json(200, null),
+      "/cabins/:id": () => json(200, null),
+    });
+    await fetch("/cabins?page=1");
+    await fetch("/cabins?page=2", { method: "POST" });
+    await fetch("/cabins/1?page=3");
+    await fetch("/cabins");
+    expect(queriesTo(fetchMock, "GET", "/cabins").map(String)).toEqual(["page=1", ""]);
   });
 });

@@ -10,8 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import PermissionDeniedError, require_permission
 from app.core.permissions import Permission, Role
-from app.models import Membership, Property, User
+from app.models import Property, User
 from app.services.properties import PropertyNotFoundError
+from tests.factories import add_member, make_property, make_user
 
 
 @dataclass
@@ -23,33 +24,15 @@ class World:
     outsider: User
 
 
-async def _user(db: AsyncSession, email: str) -> User:
-    # Placeholder hash: these tests never log in.
-    user = User(email=email, password_hash="x", full_name=email)
-    db.add(user)
-    await db.flush()
-    return user
-
-
-async def _property_with_owner(db: AsyncSession, name: str, owner: User) -> Property:
-    prop = Property(name=name)
-    db.add(prop)
-    await db.flush()
-    db.add(Membership(user_id=owner.id, property_id=prop.id, role=Role.OWNER))
-    await db.flush()
-    return prop
-
-
 @pytest.fixture
 async def world(db_session: AsyncSession) -> World:
-    owner = await _user(db_session, "owner@example.com")
-    viewer = await _user(db_session, "viewer@example.com")
-    outsider = await _user(db_session, "outsider@example.com")
+    owner = await make_user(db_session, "owner@example.com")
+    viewer = await make_user(db_session, "viewer@example.com")
+    outsider = await make_user(db_session, "outsider@example.com")
 
-    prop = await _property_with_owner(db_session, "Lakeside Lodge", owner)
-    db_session.add(Membership(user_id=viewer.id, property_id=prop.id, role=Role.VIEWER))
-    await _property_with_owner(db_session, "Other Hotel", outsider)
-    await db_session.flush()
+    prop = await make_property(db_session, owner, "Lakeside Lodge")
+    await add_member(db_session, prop, viewer, Role.VIEWER)
+    await make_property(db_session, outsider, "Other Hotel")
     return World(prop=prop, owner=owner, viewer=viewer, outsider=outsider)
 
 

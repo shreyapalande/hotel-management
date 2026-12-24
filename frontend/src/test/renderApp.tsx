@@ -1,13 +1,17 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter, type InitialEntry } from "react-router";
 
 import { makeQueryClient } from "../api/queryClient";
 import App from "../App";
 import { AuthProvider } from "../features/auth/AuthProvider";
 
-/** The app as main.tsx renders it, at `entry`, with a fresh cache. */
-export function renderApp(entry: InitialEntry = "/"): QueryClient {
+/**
+ * The app as main.tsx renders it, at `entry`, with a fresh cache. `extra` is
+ * rendered inside the router too, e.g. a button that goes Back.
+ */
+export function renderApp(entry: InitialEntry = "/", extra?: ReactNode): QueryClient {
   const queryClient = makeQueryClient();
   // The app's retry rules, without the seconds of waiting between retries.
   queryClient.setDefaultOptions({
@@ -18,6 +22,7 @@ export function renderApp(entry: InitialEntry = "/"): QueryClient {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <App />
+          {extra}
         </AuthProvider>
       </QueryClientProvider>
     </MemoryRouter>,

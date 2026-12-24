@@ -3,7 +3,7 @@
  * Never write an API type by hand: change the backend, run `npm run gen:api`
  * (with the backend running), and the types follow.
  */
-import type { components } from "./schema";
+import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
 
@@ -36,3 +36,23 @@ export type InvitationCreate = Schemas["InvitationCreate"];
 export type InvitationCreated = Schemas["InvitationCreatedResponse"];
 export type InvitationPreview = Schemas["InvitationPreviewResponse"];
 export type InvitationAccept = Schemas["InvitationAcceptResponse"];
+
+// Cabins. Money (regular_price, discount) is a string such as "120.50":
+// exact, unlike a JS number.
+export type Cabin = Schemas["CabinResponse"];
+export type CabinCreate = Schemas["CabinCreate"];
+export type CabinUpdate = Schemas["CabinUpdate"];
+export type CabinPage = Schemas["Page_CabinResponse_"];
+/** The list's query parameters, as the backend declares them. */
+export type CabinListQuery = NonNullable<
+  paths["/api/v1/properties/{property_id}/cabins"]["get"]["parameters"]["query"]
+>;
+
+// Guests
+export type Guest = Schemas["GuestResponse"];
+export type GuestCreate = Schemas["GuestCreate"];
+export type GuestUpdate = Schemas["GuestUpdate"];
+export type GuestPage = Schemas["Page_GuestResponse_"];
+export type GuestListQuery = NonNullable<
+  paths["/api/v1/properties/{property_id}/guests"]["get"]["parameters"]["query"]
+>;

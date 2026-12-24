@@ -241,6 +241,114 @@ export interface paths {
         patch: operations["change_role_api_v1_properties__property_id__members__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/properties/{property_id}/cabins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Cabins
+         * @description Active cabins by default; status=archived or all for the others.
+         */
+        get: operations["list_cabins_api_v1_properties__property_id__cabins_get"];
+        put?: never;
+        /** Create Cabin */
+        post: operations["create_cabin_api_v1_properties__property_id__cabins_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/properties/{property_id}/cabins/{cabin_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Cabin
+         * @description Archived cabins included.
+         */
+        get: operations["get_cabin_api_v1_properties__property_id__cabins__cabin_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Archive Cabin
+         * @description Archives the cabin; nothing is deleted. Archiving twice changes nothing.
+         */
+        delete: operations["archive_cabin_api_v1_properties__property_id__cabins__cabin_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Cabin
+         * @description Send only the fields to change. image_url: null removes the photo.
+         */
+        patch: operations["update_cabin_api_v1_properties__property_id__cabins__cabin_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/properties/{property_id}/cabins/{cabin_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Cabin */
+        post: operations["restore_cabin_api_v1_properties__property_id__cabins__cabin_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/properties/{property_id}/guests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Guests
+         * @description q searches name, email and phone.
+         */
+        get: operations["list_guests_api_v1_properties__property_id__guests_get"];
+        put?: never;
+        /** Create Guest */
+        post: operations["create_guest_api_v1_properties__property_id__guests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/properties/{property_id}/guests/{guest_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Guest */
+        get: operations["get_guest_api_v1_properties__property_id__guests__guest_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Guest
+         * @description Send only the fields to change. null clears email, phone, nationality or notes.
+         */
+        patch: operations["update_guest_api_v1_properties__property_id__guests__guest_id__patch"];
+        trace?: never;
+    };
     "/api/v1/properties/{property_id}/invitations": {
         parameters: {
             query?: never;
@@ -323,6 +431,118 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * CabinCreate
+         * @description Whether discount <= regular_price is checked by the service, so create
+         *     and update report it with the same error code.
+         */
+        CabinCreate: {
+            /** Name */
+            name: string;
+            /** Max Capacity */
+            max_capacity: number;
+            /** Regular Price */
+            regular_price: number | string;
+            /**
+             * Discount
+             * @default 0
+             */
+            discount: number | string;
+            /** Image Url */
+            image_url?: string | null;
+        };
+        /** CabinResponse */
+        CabinResponse: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Max Capacity */
+            max_capacity: number;
+            /** Regular Price */
+            regular_price: string;
+            /** Discount */
+            discount: string;
+            /** Image Url */
+            image_url: string | null;
+            /** Archived At */
+            archived_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * CabinUpdate
+         * @description PATCH body: send only the fields to change. Whether discount <=
+         *     regular_price is checked by the service, against the merged values.
+         */
+        CabinUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Max Capacity */
+            max_capacity?: number | null;
+            /** Regular Price */
+            regular_price?: number | string | null;
+            /** Discount */
+            discount?: number | string | null;
+            /** Image Url */
+            image_url?: string | null;
+        };
+        /**
+         * GuestCreate
+         * @description The service lowercases the email, as register does.
+         */
+        GuestCreate: {
+            /** Full Name */
+            full_name: string;
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Nationality */
+            nationality?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** GuestResponse */
+        GuestResponse: {
+            /** Id */
+            id: number;
+            /** Full Name */
+            full_name: string;
+            /** Email */
+            email: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Nationality */
+            nationality: string | null;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * GuestUpdate
+         * @description PATCH body: send only the fields to change. null clears an optional
+         *     field; full_name can't be null.
+         */
+        GuestUpdate: {
+            /** Full Name */
+            full_name?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Nationality */
+            nationality?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -431,6 +651,28 @@ export interface components {
         /** MemberRoleUpdate */
         MemberRoleUpdate: {
             role: components["schemas"]["Role"];
+        };
+        /** Page[CabinResponse] */
+        Page_CabinResponse_: {
+            /** Items */
+            items: components["schemas"]["CabinResponse"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** Page[GuestResponse] */
+        Page_GuestResponse_: {
+            /** Items */
+            items: components["schemas"]["GuestResponse"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
         };
         /**
          * Permission
@@ -989,6 +1231,347 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_cabins_api_v1_properties__property_id__cabins_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                sort?: "name" | "-name" | "price" | "-price" | "capacity" | "-capacity";
+                status?: "active" | "archived" | "all";
+                has_discount?: boolean | null;
+            };
+            header?: never;
+            path: {
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CabinResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_cabin_api_v1_properties__property_id__cabins_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CabinCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CabinResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cabin_api_v1_properties__property_id__cabins__cabin_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cabin_id: number;
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CabinResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_cabin_api_v1_properties__property_id__cabins__cabin_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cabin_id: number;
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_cabin_api_v1_properties__property_id__cabins__cabin_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cabin_id: number;
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CabinUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CabinResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_cabin_api_v1_properties__property_id__cabins__cabin_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cabin_id: number;
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CabinResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_guests_api_v1_properties__property_id__guests_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+                sort?: "name" | "-name" | "created_at" | "-created_at";
+            };
+            header?: never;
+            path: {
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_GuestResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_guest_api_v1_properties__property_id__guests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_guest_api_v1_properties__property_id__guests__guest_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                guest_id: number;
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_guest_api_v1_properties__property_id__guests__guest_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                guest_id: number;
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestResponse"];
                 };
             };
             /** @description Validation Error */

@@ -8,6 +8,7 @@ cases it should. The route coverage test fails when a route has no row.
 """
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -17,8 +18,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import ROLE_PERMISSIONS, Permission, Role
 from app.main import create_app
-from app.models import Invitation, Membership, Property, User
-from tests.factories import add_member, auth_headers, make_invitation, make_property, make_user
+from app.models import Cabin, Guest, Invitation, Membership, Property, User
+from tests.factories import (
+    add_member,
+    auth_headers,
+    make_cabin,
+    make_guest,
+    make_invitation,
+    make_property,
+    make_user,
+)
 
 PREFIX = "/api/v1/properties/{property_id}"
 
@@ -78,6 +87,56 @@ ACTIONS = [
         Permission.MEMBER_INVITE,
         204,
     ),
+    Action("list cabins", "GET", f"{PREFIX}/cabins", Permission.CABIN_READ, 200),
+    Action(
+        "create cabin",
+        "POST",
+        f"{PREFIX}/cabins",
+        Permission.CABIN_WRITE,
+        201,
+        {"name": "New Cabin", "max_capacity": 2, "regular_price": "100.00"},
+    ),
+    Action("get cabin", "GET", f"{PREFIX}/cabins/{{cabin_id}}", Permission.CABIN_READ, 200),
+    Action(
+        "update cabin",
+        "PATCH",
+        f"{PREFIX}/cabins/{{cabin_id}}",
+        Permission.CABIN_WRITE,
+        200,
+        {"max_capacity": 3},
+    ),
+    Action(
+        "archive cabin",
+        "DELETE",
+        f"{PREFIX}/cabins/{{cabin_id}}",
+        Permission.CABIN_WRITE,
+        204,
+    ),
+    Action(
+        "restore cabin",
+        "POST",
+        f"{PREFIX}/cabins/{{cabin_id}}/restore",
+        Permission.CABIN_WRITE,
+        200,
+    ),
+    Action("list guests", "GET", f"{PREFIX}/guests", Permission.GUEST_READ, 200),
+    Action(
+        "create guest",
+        "POST",
+        f"{PREFIX}/guests",
+        Permission.GUEST_WRITE,
+        201,
+        {"full_name": "New Guest"},
+    ),
+    Action("get guest", "GET", f"{PREFIX}/guests/{{guest_id}}", Permission.GUEST_READ, 200),
+    Action(
+        "update guest",
+        "PATCH",
+        f"{PREFIX}/guests/{{guest_id}}",
+        Permission.GUEST_WRITE,
+        200,
+        {"phone": "+1 555 0100"},
+    ),
 ]
 CALLERS: list[Role | None] = [Role.OWNER, Role.MANAGER, Role.FRONT_DESK, Role.VIEWER, None]
 
@@ -88,16 +147,23 @@ class World:
     callers: dict[Role, User]  # one member per role
     target: User  # a Viewer, the {user_id} the member routes act on
     invitation: Invitation  # open, for a Viewer: the {invitation_id}
+    cabin: Cabin  # the {cabin_id}
+    guest: Guest  # the {guest_id}
     outsider: User  # owns other_prop, not a member of prop
     other_prop: Property
     other_viewer: Membership  # for the cross-tenant tests
     other_invitation: Invitation
+    other_cabin: Cabin  # active
+    other_archived_cabin: Cabin  # for restore: on an active cabin it changes nothing
+    other_guest: Guest
 
     def url(self, action: Action, prop: Property | None = None) -> str:
         return action.path.format(
             property_id=(prop or self.prop).id,
             user_id=self.target.id,
             invitation_id=self.invitation.id,
+            cabin_id=self.cabin.id,
+            guest_id=self.guest.id,
         )
 
 
@@ -112,12 +178,18 @@ async def world(db_session: AsyncSession) -> World:
     target = await make_user(db_session, "target@example.com")
     await add_member(db_session, prop, target, Role.VIEWER)
     invitation = await make_invitation(db_session, prop, "invited@example.com")
+    cabin = await make_cabin(db_session, prop)
+    guest = await make_guest(db_session, prop)
 
     outsider = await make_user(db_session, "outsider@example.com")
     other_prop = await make_property(db_session, outsider, "Other Hotel")
     other_viewer_user = await make_user(db_session, "other-viewer@example.com")
     other_viewer = await add_member(db_session, other_prop, other_viewer_user, Role.VIEWER)
     other_invitation = await make_invitation(db_session, other_prop, "other-invited@example.com")
+    other_cabin = await make_cabin(db_session, other_prop, "Other Cabin")
+    other_archived_cabin = await make_cabin(db_session, other_prop, "Other Archived")
+    other_archived_cabin.archived_at = datetime.now(UTC)
+    other_guest = await make_guest(db_session, other_prop, "Other Guest")
 
     await db_session.commit()  # releases the savepoint; the test still rolls back
     return World(
@@ -125,10 +197,15 @@ async def world(db_session: AsyncSession) -> World:
         callers=callers,
         target=target,
         invitation=invitation,
+        cabin=cabin,
+        guest=guest,
         outsider=outsider,
         other_prop=other_prop,
         other_viewer=other_viewer,
         other_invitation=other_invitation,
+        other_cabin=other_cabin,
+        other_archived_cabin=other_archived_cabin,
+        other_guest=other_guest,
     )
 
 
@@ -238,3 +315,93 @@ async def test_cannot_revoke_another_propertys_invitation(
         select(Invitation.revoked_at).where(Invitation.id == world.other_invitation.id)
     )
     assert revoked_at is None
+
+
+@pytest.mark.parametrize(
+    ("method", "json"),
+    [
+        ("GET", None),
+        ("PATCH", {"name": "Hacked"}),
+        ("DELETE", None),  # archive
+    ],
+    ids=["get", "update", "archive"],
+)
+async def test_cannot_reach_another_propertys_cabin(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    world: World,
+    method: str,
+    json: dict[str, Any] | None,
+) -> None:
+    response = await client.request(
+        method,
+        f"/api/v1/properties/{world.prop.id}/cabins/{world.other_cabin.id}",
+        json=json,
+        headers=auth_headers(world.callers[Role.MANAGER]),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "CABIN_NOT_FOUND"
+    name, archived_at = (
+        await db_session.execute(
+            select(Cabin.name, Cabin.archived_at).where(Cabin.id == world.other_cabin.id)
+        )
+    ).one()
+    assert name == "Other Cabin"
+    assert archived_at is None
+
+
+async def test_cannot_restore_another_propertys_cabin(
+    client: AsyncClient, db_session: AsyncSession, world: World
+) -> None:
+    # An archived cabin: restoring an active one changes nothing, so the
+    # check below would pass even if the restore went through.
+    response = await client.post(
+        f"/api/v1/properties/{world.prop.id}/cabins/{world.other_archived_cabin.id}/restore",
+        headers=auth_headers(world.callers[Role.MANAGER]),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "CABIN_NOT_FOUND"
+    archived_at = await db_session.scalar(
+        select(Cabin.archived_at).where(Cabin.id == world.other_archived_cabin.id)
+    )
+    assert archived_at is not None
+
+
+@pytest.mark.parametrize(
+    ("method", "json"),
+    [("GET", None), ("PATCH", {"full_name": "Hacked"})],
+    ids=["get", "update"],
+)
+async def test_cannot_reach_another_propertys_guest(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    world: World,
+    method: str,
+    json: dict[str, Any] | None,
+) -> None:
+    response = await client.request(
+        method,
+        f"/api/v1/properties/{world.prop.id}/guests/{world.other_guest.id}",
+        json=json,
+        headers=auth_headers(world.callers[Role.MANAGER]),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "GUEST_NOT_FOUND"
+    name = await db_session.scalar(select(Guest.full_name).where(Guest.id == world.other_guest.id))
+    assert name == "Other Guest"
+
+
+async def test_lists_never_show_another_propertys_rows(client: AsyncClient, world: World) -> None:
+    headers = auth_headers(world.callers[Role.MANAGER])
+    base = f"/api/v1/properties/{world.prop.id}"
+
+    cabins = (await client.get(f"{base}/cabins", params={"status": "all"}, headers=headers)).json()
+    guests = (await client.get(f"{base}/guests", headers=headers)).json()
+
+    assert [c["id"] for c in cabins["items"]] == [world.cabin.id]
+    assert cabins["total"] == 1
+    assert [g["id"] for g in guests["items"]] == [world.guest.id]
+    assert guests["total"] == 1
