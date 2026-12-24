@@ -30,9 +30,10 @@ Backend (run in backend/):
 - `uv run uvicorn app.main:app --reload`: dev server on http://127.0.0.1:8000 (liveness: /api/health, readiness incl. DB: /api/health/ready)
 - `uv run pytest`: tests
 - `uv run ruff check` and `uv run ruff format --check`: lint and formatting
-- `uv run mypy app tests`: type check
+- `uv run mypy app tests scripts`: type check
 - `uv run alembic revision --autogenerate -m "create users"`: new migration (ruff runs on it automatically)
 - `uv run alembic upgrade head`: apply migrations (uses DATABASE_URL)
+- `uv run python -m scripts.seed`: demo data, local database only (refuses any other host); safe to run again. Accounts seed-owner/manager/frontdesk/viewer@example.com, password seed-password-1
 
 Frontend (run in frontend/):
 
