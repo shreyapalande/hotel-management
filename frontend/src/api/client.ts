@@ -155,6 +155,24 @@ export function jsonRequest(method: "POST" | "PATCH" | "PUT", body: unknown): Re
 }
 
 /**
+ * "?a=1&b=false" from list parameters, or "" when there are none. Leaves out
+ * undefined, null and "": the backend rejects unknown or invalid parameters
+ * with 422, and an empty filter means "no filter". Keeps false as "false".
+ */
+export function toQueryString(
+  params: Readonly<Record<string, string | number | boolean | null | undefined>>,
+): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      query.set(key, String(value));
+    }
+  }
+  const text = query.toString();
+  return text === "" ? "" : `?${text}`;
+}
+
+/**
  * Fetch a JSON endpoint of our own API, with the access token.
  *
  * Paths are relative (/api/...): in dev the Vite proxy forwards them to FastAPI,

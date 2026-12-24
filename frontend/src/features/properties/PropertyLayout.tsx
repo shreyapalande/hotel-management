@@ -51,7 +51,9 @@ function LoadedProperty({ propertyId }: { propertyId: number }) {
           <PropertyNavLink to={`/p/${propertyId}/members`}>Team</PropertyNavLink>
         </nav>
         {/* key: switching property starts the pages fresh, so a half-filled
-            form or an open "Confirm remove" can't carry over to another property. */}
+            form or an open "Confirm remove" can't carry over to another property.
+            Lists with keepPreviousData rely on it too: without the remount they
+            would show the previous hotel's rows until the new ones arrive. */}
         <div className="mt-6">
           <Outlet key={propertyId} />
         </div>
