@@ -1,4 +1,4 @@
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 
 // React Testing Library unmounts rendered components after each test only when
@@ -7,6 +7,11 @@ import { afterEach } from "vitest";
 afterEach(() => {
   cleanup();
 });
+
+// findBy* and waitFor give up after 1 s by default. With every test file
+// running at once, a file's first page load sometimes takes longer, and tests
+// failed now and then. 3 s only lets them wait longer for what does arrive.
+configure({ asyncUtilTimeout: 3000 });
 
 // jsdom (31.x) has <dialog> but no showModal() or close(). A minimal stand-in,
 // so tests can open a modal, fill it in and close it. It does NOT copy the

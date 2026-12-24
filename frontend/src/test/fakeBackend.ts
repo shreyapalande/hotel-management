@@ -34,7 +34,23 @@ export function afterPendingCallbacks(): Promise<void> {
 /** The `:name` segments of the matched pattern, e.g. { pid: "1" } for /properties/:pid. */
 export type Params = Readonly<Record<string, string>>;
 
-export type Route = (init: RequestInit, params: Params) => Response | Promise<Response>;
+/**
+ * One route's handler. `query` is the request's query string, e.g. page=2 for
+ * /cabins?page=2; routes that don't need it leave it out.
+ */
+export type Route = (
+  init: RequestInit,
+  params: Params,
+  query: URLSearchParams,
+) => Response | Promise<Response>;
+
+// Only to parse the app's relative URLs ("/api/v1/..."); never fetched.
+const BASE = "http://fake.test";
+
+/** The path and query of a fetch input. */
+function urlOf(input: RequestInfo | URL): URL {
+  return new URL(String(input), BASE);
+}
 
 /** Splits a route key into its method (null: any method) and path. */
 function parseKey(key: string): { method: string | null; path: string } {
@@ -85,16 +101,18 @@ function findRoute(
 
 /**
  * Mocks fetch with one handler per route (see findRoute); returns the mock to
- * inspect calls. Undo it with vi.unstubAllGlobals() in afterEach.
+ * inspect calls. Routes match the path alone: the query string goes to the
+ * handler. Undo it with vi.unstubAllGlobals() in afterEach.
  */
 export function fakeBackend(routes: Record<string, Route>) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init: RequestInit = {}) => {
     const method = (init.method ?? "GET").toUpperCase();
-    const found = findRoute(routes, method, String(input));
+    const url = urlOf(input);
+    const found = findRoute(routes, method, url.pathname);
     if (found === undefined) {
       throw new Error(`No fake route for ${method} ${String(input)}`);
     }
-    return Promise.resolve(found.route(init, found.params));
+    return Promise.resolve(found.route(init, found.params, url.searchParams));
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -104,6 +122,22 @@ export function callsTo(fetchMock: ReturnType<typeof fakeBackend>, path: string)
   return fetchMock.mock.calls
     .filter(([input]) => String(input) === path)
     .map(([, init]) => init ?? {});
+}
+
+/**
+ * The query string of every `method` request to `path`, oldest first, whatever
+ * its query: e.g. .at(-1)?.get("sort") is the sort of the latest list request.
+ */
+export function queriesTo(
+  fetchMock: ReturnType<typeof fakeBackend>,
+  method: string,
+  path: string,
+): URLSearchParams[] {
+  return fetchMock.mock.calls
+    .filter(([, init]) => (init?.method ?? "GET").toUpperCase() === method)
+    .map(([input]) => urlOf(input))
+    .filter((url) => url.pathname === path)
+    .map((url) => url.searchParams);
 }
 
 export function authorization(init: RequestInit): string | null {

@@ -142,7 +142,7 @@ Frontend (run in frontend/):
 ## Test rules
 
 - Permission matrix: every route under /properties/{property_id} × (owner, manager, front_desk, viewer, outsider). A route coverage test fails if a route has no matrix row.
-- Frontend: React Testing Library + MSW, a new QueryClient per test.
+- Frontend: React Testing Library + fakeBackend (a mocked fetch, src/test/fakeBackend.ts; no MSW), a new QueryClient per test.
 
 ## Deferred
 

@@ -19,20 +19,31 @@ export function GuestSearch({ q, onSearch }: GuestSearchProps) {
   // The URL's q as of the last render. While typing, text and q differ until
   // the 300 ms pass, so comparing them alone would wipe every key press.
   const [seenQ, setSeenQ] = useState(urlQ);
+  // The last search this box sent. The URL can bring it back after more has
+  // been typed ("a" arriving when the box says "an"); that is no reason to
+  // overwrite the box.
+  const [sentQ, setSentQ] = useState(urlQ);
 
-  // q changed from outside (Back, Clear search): show it, unless it is what
-  // the box already holds (our own search coming back, maybe with a trailing
-  // space still being typed). React's "adjust state when a prop changes".
+  // q changed: React's "adjust state when a prop changes", during render.
   if (urlQ !== seenQ) {
     setSeenQ(urlQ);
-    if (urlQ !== text.trim()) {
-      setText(urlQ);
+    if (urlQ !== sentQ) {
+      // From outside (Back, Clear search): show it, and forget what we sent.
+      // Otherwise search "ann", Clear, Back would count "ann" as our own and
+      // leave the box empty, and the timer would then clear the search again.
+      setSentQ(urlQ);
+      if (urlQ !== text.trim()) {
+        setText(urlQ);
+      }
     }
   }
 
   // An effect event: the timer below doesn't restart when the parent passes
   // a new onSearch function on each render.
-  const search = useEffectEvent((value: string) => onSearch(value));
+  const search = useEffectEvent((value: string) => {
+    setSentQ(value);
+    onSearch(value);
+  });
 
   useEffect(() => {
     const trimmed = text.trim();

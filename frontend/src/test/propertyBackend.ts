@@ -1,4 +1,10 @@
 import type {
+  Cabin,
+  CabinCreate,
+  CabinUpdate,
+  Guest,
+  GuestCreate,
+  GuestUpdate,
   Invitation,
   InvitationCreate,
   InvitationCreated,
@@ -10,6 +16,8 @@ import type {
   PropertyListItem,
   Role,
 } from "../api/types";
+import type { ReactNode } from "react";
+
 import { setAccessToken } from "../api/accessToken";
 import { renderApp } from "./renderApp";
 import { ADA, authRoutes, newSession, PROPERTIES, type Session } from "./authBackend";
@@ -22,6 +30,8 @@ export const LODGE_PATH = `${PROPERTIES}/${LODGE.id}`;
 export const ACCESS = `${LODGE_PATH}/me`;
 export const MEMBERS = `${LODGE_PATH}/members`;
 export const INVITATIONS = `${LODGE_PATH}/invitations`;
+export const CABINS = `${LODGE_PATH}/cabins`;
+export const GUESTS = `${LODGE_PATH}/guests`;
 
 // A copy of backend/app/core/permissions.py (ROLE_PERMISSIONS, assignable_roles).
 // Keep the two in step: these tests trust the backend's table.
@@ -126,6 +136,76 @@ export const ADA_PREVIEW: InvitationPreview = {
   expires_at: "2026-12-28T10:00:00Z",
 };
 
+// --- Cabins and guests ---
+
+const CREATED = "2026-12-20T10:00:00Z";
+export const BIRCH: Cabin = {
+  id: 1,
+  name: "Birch",
+  max_capacity: 2,
+  regular_price: "120.00",
+  discount: "0.00",
+  image_url: null,
+  archived_at: null,
+  created_at: CREATED,
+};
+export const CEDAR: Cabin = {
+  ...BIRCH,
+  id: 2,
+  name: "Cedar",
+  max_capacity: 4,
+  regular_price: "200.00",
+  discount: "20.00",
+};
+export const ANN: Guest = {
+  id: 1,
+  full_name: "Ann Archer",
+  email: "ann@example.com",
+  phone: "+44 20 7946 0001",
+  nationality: "British",
+  notes: null,
+  created_at: CREATED,
+};
+export const BOB: Guest = {
+  id: 2,
+  full_name: "Bob Baker",
+  email: null,
+  phone: null,
+  nationality: null,
+  notes: null,
+  created_at: CREATED,
+};
+
+/** `count` cabins named Cabin 1, Cabin 2..., for lists longer than a page. */
+export function manyCabins(count: number): Cabin[] {
+  return Array.from({ length: count }, (_, i) => ({ ...BIRCH, id: i + 1, name: `Cabin ${i + 1}` }));
+}
+
+/** `count` guests named Guest 1, Guest 2..., for lists longer than a page. */
+export function manyGuests(count: number): Guest[] {
+  return Array.from({ length: count }, (_, i) => ({
+    ...BOB,
+    id: i + 1,
+    full_name: `Guest ${i + 1}`,
+  }));
+}
+
+/**
+ * One page of `items` as the backend pages it (20 a page): a page past the
+ * end has no items but the real total. Filtering and sorting are not copied:
+ * page tests check the query the page sends, the backend tests the rest.
+ */
+export function pageOf<T>(items: readonly T[], query: URLSearchParams) {
+  const pageSize = 20;
+  const page = Number(query.get("page") ?? "1");
+  return {
+    items: items.slice((page - 1) * pageSize, page * pageSize),
+    total: items.length,
+    page,
+    page_size: pageSize,
+  };
+}
+
 /**
  * The property endpoints as the backend guards them: 401 without the
  * session's access token, 403 PERMISSION_DENIED when `role` lacks the
@@ -134,7 +214,7 @@ export const ADA_PREVIEW: InvitationPreview = {
 export function propertyRoutes(session: Session, role: Role): Record<string, Route> {
   /** The handler if the request carries the session's token and the role allows it. */
   function guarded(permission: Permission | null, handler: Route): Route {
-    return (init, params) => {
+    return (init, params, query) => {
       const valid =
         session.accessToken !== null && authorization(init) === `Bearer ${session.accessToken}`;
       if (!valid) return invalidToken();
@@ -146,7 +226,7 @@ export function propertyRoutes(session: Session, role: Role): Record<string, Rou
           },
         });
       }
-      return handler(init, params);
+      return handler(init, params, query);
     };
   }
 
@@ -172,6 +252,38 @@ export function propertyRoutes(session: Session, role: Role): Record<string, Rou
         token: CREATED_TOKEN,
       };
       return json(201, created);
+    }),
+    [`GET ${CABINS}`]: guarded("cabin.read", (_init, _params, query) =>
+      json(200, pageOf([BIRCH, CEDAR], query)),
+    ),
+    [`POST ${CABINS}`]: guarded("cabin.write", (init) =>
+      json(201, { ...BIRCH, id: 3, ...(bodyOf(init) as CabinCreate) }),
+    ),
+    [`PATCH ${CABINS}/:cid`]: guarded("cabin.write", (init, params) => {
+      const cabin = [BIRCH, CEDAR].find((c) => String(c.id) === params.cid);
+      if (cabin === undefined) return apiError(404, "CABIN_NOT_FOUND", "Cabin not found");
+      return json(200, { ...cabin, ...(bodyOf(init) as CabinUpdate) });
+    }),
+    [`DELETE ${CABINS}/:cid`]: guarded("cabin.write", () => new Response(null, { status: 204 })),
+    [`POST ${CABINS}/:cid/restore`]: guarded("cabin.write", () => json(200, BIRCH)),
+    [`GET ${GUESTS}`]: guarded("guest.read", (_init, _params, query) => {
+      // A rough stand-in for the backend's search: names only.
+      const q = (query.get("q") ?? "").toLowerCase();
+      const found = [ANN, BOB].filter((g) => g.full_name.toLowerCase().includes(q));
+      return json(200, pageOf(found, query));
+    }),
+    [`GET ${GUESTS}/:gid`]: guarded("guest.read", (_init, params) => {
+      const guest = [ANN, BOB].find((g) => String(g.id) === params.gid);
+      if (guest === undefined) return apiError(404, "GUEST_NOT_FOUND", "Guest not found");
+      return json(200, guest);
+    }),
+    [`POST ${GUESTS}`]: guarded("guest.write", (init) =>
+      json(201, { ...BOB, id: 3, ...(bodyOf(init) as GuestCreate) }),
+    ),
+    [`PATCH ${GUESTS}/:gid`]: guarded("guest.write", (init, params) => {
+      const guest = [ANN, BOB].find((g) => String(g.id) === params.gid);
+      if (guest === undefined) return apiError(404, "GUEST_NOT_FOUND", "Guest not found");
+      return json(200, { ...guest, ...(bodyOf(init) as GuestUpdate) });
     }),
     [`POST ${PREVIEW}`]: guarded(null, () => json(200, ADA_PREVIEW)),
     [`POST ${ACCEPT}`]: guarded(null, () => json(200, { property_id: LODGE.id, role: "viewer" })),
@@ -204,7 +316,14 @@ export function renderAt(
     role = "owner",
     routes = {},
     loggedIn = true,
-  }: { role?: Role; routes?: Record<string, Route>; loggedIn?: boolean } = {},
+    extra,
+  }: {
+    role?: Role;
+    routes?: Record<string, Route>;
+    loggedIn?: boolean;
+    /** Rendered inside the router, next to the app (see renderApp). */
+    extra?: ReactNode;
+  } = {},
 ) {
   setAccessToken(null);
   const session = newSession({ cookieValid: loggedIn });
@@ -213,6 +332,6 @@ export function renderAt(
     ...propertyRoutes(session, role),
     ...routes,
   });
-  const queryClient = renderApp(path);
+  const queryClient = renderApp(path, extra);
   return { fetchMock, queryClient, session };
 }
