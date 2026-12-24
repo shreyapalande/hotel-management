@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 
 import { useCreateCabin, useUpdateCabin } from "../../api/cabins";
 import type { Cabin, CabinCreate, CabinUpdate } from "../../api/types";
+import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { showSubmitError } from "../../components/formErrors";
 import { Modal } from "../../components/Modal";
 import { TextField } from "../../components/TextField";
@@ -100,18 +101,10 @@ export function CabinFormDialog({ cabin, onClose }: CabinFormDialogProps) {
             {...register("image_url")}
           />
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={close}
-              className="rounded-md border border-gray-300 px-3 py-2 hover:bg-gray-50"
-            >
+            <button type="button" onClick={close} className={buttonClass}>
               Cancel
             </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="rounded-md bg-gray-900 px-3 py-2 font-medium text-white hover:bg-gray-700 disabled:opacity-50"
-            >
+            <button type="submit" disabled={isSubmitting} className={primaryButtonClass}>
               {isSubmitting ? "Saving…" : cabin === null ? "Create cabin" : "Save"}
             </button>
           </div>

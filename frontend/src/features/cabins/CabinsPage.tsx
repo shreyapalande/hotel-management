@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { useCabins } from "../../api/cabins";
 import type { Cabin } from "../../api/types";
+import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
 import { Loading } from "../../components/Loading";
@@ -12,10 +13,6 @@ import { usePermission, usePropertyAccess } from "../properties/propertyContext"
 import { CabinFormDialog } from "./CabinFormDialog";
 import { CabinsTable } from "./CabinsTable";
 import { cabinListSchema } from "./schemas";
-
-const buttonClass = "rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50";
-const primaryClass =
-  "rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700";
 
 /** The open form: { cabin: null } creates, { cabin } edits. */
 type FormState = { cabin: Cabin | null } | null;
@@ -29,7 +26,7 @@ export function CabinsPage() {
 
   const filtered = params.status !== "active" || params.has_discount !== undefined;
   const newCabinButton = canWrite && (
-    <button type="button" onClick={() => setForm({ cabin: null })} className={primaryClass}>
+    <button type="button" onClick={() => setForm({ cabin: null })} className={primaryButtonClass}>
       New cabin
     </button>
   );

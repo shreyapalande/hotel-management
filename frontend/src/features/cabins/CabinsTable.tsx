@@ -2,15 +2,13 @@ import { useState } from "react";
 
 import { useArchiveCabin, useRestoreCabin } from "../../api/cabins";
 import type { Cabin } from "../../api/types";
+import { rowButtonClass as buttonClass } from "../../components/buttonStyles";
 import { errorMessage } from "../../components/errorMessage";
 import { formatMoney } from "../../components/money";
 import { SortableHeader } from "../../components/SortableHeader";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { CabinPhoto } from "./CabinPhoto";
 import type { CabinListParams } from "./schemas";
-
-const buttonClass =
-  "rounded-md border border-gray-300 px-2 py-1 text-sm hover:bg-gray-50 disabled:opacity-50";
 
 type Sort = CabinListParams["sort"];
 
