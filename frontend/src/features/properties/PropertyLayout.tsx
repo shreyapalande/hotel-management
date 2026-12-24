@@ -48,6 +48,7 @@ function LoadedProperty({ propertyId }: { propertyId: number }) {
           <PropertyNavLink to={`/p/${propertyId}`} end>
             Today
           </PropertyNavLink>
+          <PropertyNavLink to={`/p/${propertyId}/cabins`}>Cabins</PropertyNavLink>
           <PropertyNavLink to={`/p/${propertyId}/members`}>Team</PropertyNavLink>
         </nav>
         {/* key: switching property starts the pages fresh, so a half-filled

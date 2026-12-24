@@ -6,6 +6,7 @@ import { GuestOnly } from "./features/auth/GuestOnly";
 import { LoginPage } from "./features/auth/LoginPage";
 import { RegisterPage } from "./features/auth/RegisterPage";
 import { RequireAuth } from "./features/auth/RequireAuth";
+import { CabinsPage } from "./features/cabins/CabinsPage";
 import { AcceptInvitePage } from "./features/invitations/AcceptInvitePage";
 import { PropertiesPage } from "./features/properties/PropertiesPage";
 import { PropertyLayout } from "./features/properties/PropertyLayout";
@@ -22,6 +23,7 @@ function App() {
           <Route path="properties" element={<PropertiesPage />} />
           <Route path="p/:pid" element={<PropertyLayout />}>
             <Route index element={<TodayPage />} />
+            <Route path="cabins" element={<CabinsPage />} />
             <Route path="members" element={<TeamPage />} />
           </Route>
           {/* Behind RequireAuth: a logged-out invitee goes to /login and comes
