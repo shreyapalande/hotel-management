@@ -1,4 +1,5 @@
 from app.models.base import Base
+from app.models.booking import Booking, BookingStatus
 from app.models.cabin import Cabin
 from app.models.guest import Guest
 from app.models.invitation import Invitation
@@ -11,6 +12,8 @@ from app.models.user import User
 
 __all__ = [
     "Base",
+    "Booking",
+    "BookingStatus",
     "Cabin",
     "Guest",
     "Invitation",
