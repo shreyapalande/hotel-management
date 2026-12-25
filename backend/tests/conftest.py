@@ -39,11 +39,16 @@ import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession  # noqa: E402
+from sqlalchemy.ext.asyncio import (  # noqa: E402
+    AsyncConnection,
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+)
 
 from alembic import command  # noqa: E402
 from app.config import get_settings  # noqa: E402
-from app.db import get_session, make_engine  # noqa: E402
+from app.db import get_session, make_engine, make_sessionmaker  # noqa: E402
 from app.main import create_app  # noqa: E402
 
 get_settings.cache_clear()
@@ -84,6 +89,38 @@ async def engine(migrated_database: None) -> AsyncIterator[AsyncEngine]:
     engine = make_engine(TEST_DATABASE_URL)
     yield engine
     await engine.dispose()
+
+
+@pytest.fixture
+async def committing_sessions(
+    engine: AsyncEngine,
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Sessions whose commits are real, each on its own pooled connection: for
+    tests where one connection must see (or wait for) another's data, such as
+    the concurrency test. Not rolled back, so the teardown empties the tables,
+    even when the test fails halfway. Don't mix with db_session in one test:
+    its open transaction would block the TRUNCATE."""
+    # The module-level check above already refuses any other database name in
+    # the URL. This asks the server itself, on the engine these sessions use:
+    # before the test commits anything, and again right before the TRUNCATE.
+    async with engine.connect() as conn:
+        await _assert_test_database(conn)
+    yield make_sessionmaker(engine)
+    async with engine.begin() as conn:
+        await _assert_test_database(conn)
+        # Every other test rolls back, so these tables hold only what this test
+        # committed. CASCADE reaches every table that points at them.
+        await conn.execute(text("TRUNCATE users, properties CASCADE"))
+
+
+async def _assert_test_database(conn: AsyncConnection) -> None:
+    name = await conn.scalar(text("SELECT current_database()"))
+    if name != TEST_DB_NAME:
+        # Only the name, never the URL: it contains the password.
+        raise RuntimeError(
+            f"committing_sessions is connected to {name!r}, not {TEST_DB_NAME!r}: refusing to"
+            " commit or TRUNCATE"
+        )
 
 
 @pytest.fixture

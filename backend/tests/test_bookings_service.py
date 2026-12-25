@@ -11,11 +11,13 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Booking, BookingStatus, Cabin, Guest, Property, User
 from app.schemas.bookings import AvailabilityParams, BookingCreate, BookingListParams
+from app.schemas.cabins import CabinUpdate
 from app.services.bookings import (
     BookingNotFoundError,
     BookingOverlapError,
@@ -29,7 +31,7 @@ from app.services.bookings import (
     get_booking,
     list_bookings,
 )
-from app.services.cabins import CabinNotFoundError
+from app.services.cabins import CabinNotFoundError, update_cabin
 from app.services.guests import GuestNotFoundError
 from tests.factories import make_booking, make_cabin, make_guest, make_property, make_user
 
@@ -170,6 +172,32 @@ async def test_archived_cabin_is_409(db_session: AsyncSession, world: World) -> 
             db_session, world.prop, world.owner.id, _data(world.cabin, world.guest), TODAY
         )
     assert exc.value.status_code == 409
+
+
+async def test_a_cabin_price_change_leaves_existing_bookings_alone(
+    db_session: AsyncSession, world: World
+) -> None:
+    booking = await create_booking(
+        db_session, world.prop, world.owner.id, _data(world.cabin, world.guest), TODAY
+    )
+
+    await update_cabin(
+        db_session,
+        world.prop.id,
+        world.cabin.id,
+        CabinUpdate(regular_price=Decimal("400.00"), discount=Decimal("0.00")),
+    )
+
+    # Read from the table, not the booking object in the session: the prices
+    # were copied onto the row, so nothing should have recalculated them.
+    prices = (
+        await db_session.execute(
+            select(Booking.cabin_price, Booking.extras_price, Booking.total_price).where(
+                Booking.id == booking.id
+            )
+        )
+    ).one()
+    assert tuple(prices) == (Decimal("450.00"), Decimal("90.00"), Decimal("540.00"))
 
 
 # --- availability ---

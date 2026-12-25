@@ -46,19 +46,28 @@ async def guest(db_session: AsyncSession, prop: Property) -> Guest:
 # --- overlap (ex_bookings_no_overlap) ---
 
 
+@pytest.mark.parametrize(
+    ("check_in", "check_out"),
+    [
+        (date(2027, 3, 12), date(2027, 3, 14)),  # shares the night of the 12th
+        (date(2027, 3, 8), date(2027, 3, 11)),  # shares the night of the 10th
+        (date(2027, 3, 9), date(2027, 3, 14)),
+        (date(2027, 3, 11), date(2027, 3, 12)),
+        (date(2027, 3, 10), date(2027, 3, 13)),
+    ],
+    ids=["starts-inside", "ends-inside", "contains", "contained", "identical"],
+)
 async def test_overlapping_stays_in_one_cabin_are_rejected(
-    db_session: AsyncSession, cabin: Cabin, guest: Guest
+    db_session: AsyncSession, cabin: Cabin, guest: Guest, check_in: date, check_out: date
 ) -> None:
+    # The existing stay: nights of the 10th, 11th and 12th.
     await make_booking(
         db_session, cabin, guest, check_in=date(2027, 3, 10), check_out=date(2027, 3, 13)
     )
 
     with pytest.raises(IntegrityError) as exc:
         async with db_session.begin_nested():
-            # Shares one night, the 12th.
-            await make_booking(
-                db_session, cabin, guest, check_in=date(2027, 3, 12), check_out=date(2027, 3, 14)
-            )
+            await make_booking(db_session, cabin, guest, check_in=check_in, check_out=check_out)
     assert "ex_bookings_no_overlap" in str(exc.value)
 
 

@@ -87,6 +87,7 @@ Frontend (run in frontend/):
 ## Testing
 
 - pytest against real Postgres; each test runs in a rolled-back transaction
+- Tests that need real commits (concurrency) use the `committing_sessions` fixture: it checks current_database() is hotel_test, and TRUNCATEs afterwards. Never together with db_session in one test
 - Permission matrix test must cover every new protected endpoint
 - Frontend: Vitest + React Testing Library
 
