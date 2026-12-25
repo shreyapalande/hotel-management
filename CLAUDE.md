@@ -178,3 +178,5 @@ Goal: Front desk books a free cabin; two people booking the same cabin at once g
 - Cancelling is this week. Archiving a cabin with upcoming bookings gives 409.
 - Breakfast = breakfast_price × nights × guests. Check-in is today or later, "today" in the property's timezone. The request has no price field; the availability endpoint returns the finished prices.
 - A guest's bookings: GET /bookings?guest_id=. New booking page keeps dates, cabin and guest in the URL.
+- Today = `today_in(prop.timezone)` (app/core/dates.py) in the route; services take `today` as a parameter. Tests that go through a route count dates from today, never fixed dates.
+- BookingResponse needs cabin and guest loaded: routes return what `get_booking` loads (selectinload), also right after create.

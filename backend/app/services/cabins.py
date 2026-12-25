@@ -64,7 +64,7 @@ async def list_cabins(
 async def update_cabin(
     session: AsyncSession, property_id: int, cabin_id: int, data: CabinUpdate
 ) -> Cabin:
-    cabin = await _load_for_update(session, property_id, cabin_id)
+    cabin = await get_cabin_for_update(session, property_id, cabin_id)
     changes = data.model_dump(exclude_unset=True)
     # Checked on the merged values: PATCH {"regular_price": 40} on a cabin with
     # a 50 discount must fail, though the request alone looks valid.
@@ -91,7 +91,7 @@ async def _commit_or_name_taken(session: AsyncSession) -> None:
         raise CabinNameTakenError from e
 
 
-async def _load_for_update(session: AsyncSession, property_id: int, cabin_id: int) -> Cabin:
+async def get_cabin_for_update(session: AsyncSession, property_id: int, cabin_id: int) -> Cabin:
     # Both ids: cabin_id alone would let hotel A edit hotel B's cabin. The lock
     # stops another request changing the row between our checks and our write.
     cabin = await session.scalar(
@@ -125,7 +125,7 @@ async def get_cabin(session: AsyncSession, property_id: int, cabin_id: int) -> C
 
 async def archive_cabin(session: AsyncSession, property_id: int, cabin_id: int) -> None:
     """Archive, never delete. Archiving twice keeps the first timestamp."""
-    cabin = await _load_for_update(session, property_id, cabin_id)
+    cabin = await get_cabin_for_update(session, property_id, cabin_id)
     if cabin.archived_at is None:
         cabin.archived_at = datetime.now(UTC)
     await session.commit()
@@ -133,7 +133,7 @@ async def archive_cabin(session: AsyncSession, property_id: int, cabin_id: int) 
 
 async def restore_cabin(session: AsyncSession, property_id: int, cabin_id: int) -> Cabin:
     """Can't clash on the name: archived cabins keep theirs reserved."""
-    cabin = await _load_for_update(session, property_id, cabin_id)
+    cabin = await get_cabin_for_update(session, property_id, cabin_id)
     cabin.archived_at = None
     await session.commit()
     return cabin

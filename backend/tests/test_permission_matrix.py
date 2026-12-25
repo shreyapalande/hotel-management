@@ -7,8 +7,9 @@ from ROLE_PERMISSIONS, so editing a role's permissions changes exactly the
 cases it should. The route coverage test fails when a route has no row.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -16,6 +17,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.dates import today_in
 from app.core.permissions import ROLE_PERMISSIONS, Permission, Role
 from app.main import create_app
 from app.models import Cabin, Guest, Invitation, Membership, Property, User
@@ -40,6 +42,22 @@ class Action:
     permission: Permission
     ok: int  # status when allowed
     json: dict[str, Any] | None = None
+    # For bodies that need the world's ids or today's date; used instead of json.
+    body: "Callable[[World], dict[str, Any]] | None" = None
+
+
+def _booking_body(world: "World") -> dict[str, Any]:
+    # Counted from today, never a fixed date: the route uses the real clock.
+    # Each role's case runs in its own rolled-back transaction, so they can't
+    # overlap each other.
+    check_in = today_in(world.prop.timezone) + timedelta(days=7)
+    return {
+        "cabin_id": world.cabin.id,
+        "guest_id": world.guest.id,
+        "check_in": check_in.isoformat(),
+        "check_out": (check_in + timedelta(days=2)).isoformat(),
+        "num_guests": 1,
+    }
 
 
 # Bodies are ones the lowest allowed role (Manager) may send, so an allowed
@@ -137,6 +155,14 @@ ACTIONS = [
         200,
         {"phone": "+1 555 0100"},
     ),
+    Action(
+        "create booking",
+        "POST",
+        f"{PREFIX}/bookings",
+        Permission.BOOKING_CREATE,
+        201,
+        body=_booking_body,
+    ),
 ]
 CALLERS: list[Role | None] = [Role.OWNER, Role.MANAGER, Role.FRONT_DESK, Role.VIEWER, None]
 
@@ -225,8 +251,9 @@ async def test_permission_matrix(
     user = world.outsider if caller is None else world.callers[caller]
     expected = _expected(action, caller)
 
+    json = action.body(world) if action.body else action.json
     response = await client.request(
-        action.method, world.url(action), json=action.json, headers=auth_headers(user)
+        action.method, world.url(action), json=json, headers=auth_headers(user)
     )
 
     assert response.status_code == expected, response.text
