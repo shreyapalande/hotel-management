@@ -3,12 +3,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 
 from app.api.deps import require_permission
+from app.core.dates import today_in
 from app.core.permissions import Permission
 from app.db import SessionDep
 from app.models import Membership
 from app.schemas.cabins import CabinCreate, CabinListParams, CabinResponse, CabinUpdate
 from app.schemas.pagination import Page
 from app.services import cabins as cabins_service
+from app.services.properties import get_property
 
 router = APIRouter(prefix="/properties/{property_id}/cabins", tags=["cabins"])
 
@@ -58,8 +60,12 @@ async def update_cabin(
 
 @router.delete("/{cabin_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def archive_cabin(cabin_id: int, session: SessionDep, actor: WriteMembership) -> None:
-    """Archives the cabin; nothing is deleted. Archiving twice changes nothing."""
-    await cabins_service.archive_cabin(session, actor.property_id, cabin_id)
+    """Archives the cabin; nothing is deleted. Archiving twice changes nothing.
+    409 CABIN_HAS_BOOKINGS while a guest is staying or a booking is upcoming."""
+    prop = await get_property(session, actor.property_id)
+    # "Today" in the property's timezone, not the server's.
+    today = today_in(prop.timezone)
+    await cabins_service.archive_cabin(session, actor.property_id, cabin_id, today)
 
 
 @router.post("/{cabin_id}/restore")

@@ -48,6 +48,7 @@ def create_app() -> FastAPI:
     app.include_router(cabins.router, prefix="/api/v1")
     app.include_router(guests.router, prefix="/api/v1")
     app.include_router(bookings.router, prefix="/api/v1")
+    app.include_router(bookings.property_router, prefix="/api/v1")
     app.include_router(invitations.property_router, prefix="/api/v1")
     app.include_router(invitations.router, prefix="/api/v1")
 

@@ -1,10 +1,66 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from app.models import BookingStatus
 from app.schemas.guests import Notes
+from app.schemas.pagination import PageParams
+
+# A Literal, so an unknown sort is a 422 before the service sees it.
+BookingSort = Literal["check_in", "-check_in", "total", "-total"]
+
+
+class BookingListParams(PageParams):
+    """date_from and date_to are inclusive days: a booking is listed when its
+    stay touches any of them, including one that began before date_from.
+    Either may be left out for an open-ended period."""
+
+    status: BookingStatus | None = None
+    cabin_id: int | None = None
+    guest_id: int | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+    sort: BookingSort = "-check_in"
+
+    @field_validator("date_to")
+    @classmethod
+    def _not_before_date_from(cls, value: date | None, info: ValidationInfo) -> date | None:
+        # On the field, not the model, so the 422 names date_to for the form.
+        date_from = info.data.get("date_from")
+        if value is not None and date_from is not None and value < date_from:
+            raise ValueError("Can't be before date_from")
+        return value
+
+
+class AvailabilityParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    check_in: date
+    check_out: date
+    num_guests: int = Field(ge=1)
+    has_breakfast: bool = False
+
+
+class AvailableCabin(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    max_capacity: int
+    image_url: str | None
+
+
+class AvailabilityItem(BaseModel):
+    """A free cabin with the finished price: the frontend shows these numbers
+    and never multiplies money itself."""
+
+    cabin: AvailableCabin
+    nights: int
+    cabin_price: Decimal
+    extras_price: Decimal
+    total_price: Decimal
 
 
 class BookingCreate(BaseModel):

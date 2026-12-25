@@ -1,4 +1,4 @@
-"""The create-booking route through HTTP. The service tests cover the rules;
+"""The booking routes through HTTP. The service tests cover the rules;
 these check the wiring: status codes, JSON shape and error bodies. Who may
 call the route is the permission matrix's job.
 
@@ -31,6 +31,10 @@ class World:
     @property
     def url(self) -> str:
         return f"/api/v1/properties/{self.prop.id}/bookings"
+
+    @property
+    def availability_url(self) -> str:
+        return f"/api/v1/properties/{self.prop.id}/availability"
 
     def body(self, start: int = 7, nights: int = 3, **extra: Any) -> dict[str, Any]:
         """A valid body: check-in `start` days from the property's today."""
@@ -132,3 +136,116 @@ async def test_invalid_body_is_422(
     assert response.status_code == 422
     assert _error(response) == "VALIDATION_ERROR"
     assert field in response.json()["error"]["fields"]
+
+
+# --- availability ---
+
+
+async def test_availability_quotes_what_the_booking_then_costs(
+    client: AsyncClient, world: World
+) -> None:
+    h = auth_headers(world.owner)
+    body = world.body()
+    query = {k: body[k] for k in ("check_in", "check_out", "num_guests", "has_breakfast")}
+
+    quote = await client.get(world.availability_url, params=query, headers=h)
+    assert quote.status_code == 200, quote.text
+    [item] = quote.json()
+    assert item["cabin"] == {
+        "id": world.cabin.id,
+        "name": "Cabin 1",
+        "max_capacity": 2,
+        "image_url": None,
+    }
+    assert item["nights"] == 3
+
+    booked = await client.post(world.url, json=body, headers=h)
+    assert booked.status_code == 201, booked.text
+    for key in ("cabin_price", "extras_price", "total_price"):
+        assert item[key] == booked.json()[key]
+    assert item["total_price"] == "540.00"
+
+
+async def test_availability_with_backwards_dates_is_422(client: AsyncClient, world: World) -> None:
+    today = today_in(world.prop.timezone)
+    response = await client.get(
+        world.availability_url,
+        params={
+            "check_in": (today + timedelta(days=9)).isoformat(),
+            "check_out": (today + timedelta(days=7)).isoformat(),
+            "num_guests": 1,
+        },
+        headers=auth_headers(world.owner),
+    )
+
+    assert response.status_code == 422
+    assert _error(response) == "CHECKOUT_INVALID"
+
+
+# --- list, detail, cancel ---
+
+
+async def test_list_and_detail_show_names(client: AsyncClient, world: World) -> None:
+    h = auth_headers(world.owner)
+    created = (await client.post(world.url, json=world.body(), headers=h)).json()
+
+    page = await client.get(world.url, headers=h)
+    detail = await client.get(f"{world.url}/{created['id']}", headers=h)
+
+    assert page.status_code == 200, page.text
+    assert page.json()["total"] == 1
+    assert page.json()["items"] == [created]
+    assert detail.status_code == 200, detail.text
+    assert detail.json() == created
+
+
+async def test_list_with_date_to_before_date_from_is_422(client: AsyncClient, world: World) -> None:
+    response = await client.get(
+        world.url,
+        params={"date_from": "2027-03-10", "date_to": "2027-03-09"},
+        headers=auth_headers(world.owner),
+    )
+
+    assert response.status_code == 422
+    assert _error(response) == "VALIDATION_ERROR"
+    assert "date_to" in response.json()["error"]["fields"]
+
+
+async def test_missing_booking_is_404(client: AsyncClient, world: World) -> None:
+    response = await client.get(f"{world.url}/999999", headers=auth_headers(world.owner))
+
+    assert response.status_code == 404
+    assert _error(response) == "BOOKING_NOT_FOUND"
+
+
+async def test_cancel_then_cancel_again(client: AsyncClient, world: World) -> None:
+    h = auth_headers(world.owner)
+    created = (await client.post(world.url, json=world.body(), headers=h)).json()
+
+    first = await client.post(f"{world.url}/{created['id']}/cancel", headers=h)
+    second = await client.post(f"{world.url}/{created['id']}/cancel", headers=h)
+
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "cancelled"
+    assert first.json()["cabin"] == created["cabin"]
+    assert second.status_code == 409
+    assert _error(second) == "INVALID_STATUS"
+
+
+# --- archive guard ---
+
+
+async def test_archiving_a_booked_cabin_is_409_until_cancelled(
+    client: AsyncClient, world: World
+) -> None:
+    h = auth_headers(world.owner)
+    created = (await client.post(world.url, json=world.body(), headers=h)).json()
+    cabin_url = f"/api/v1/properties/{world.prop.id}/cabins/{world.cabin.id}"
+
+    refused = await client.delete(cabin_url, headers=h)
+    assert refused.status_code == 409
+    assert _error(refused) == "CABIN_HAS_BOOKINGS"
+
+    await client.post(f"{world.url}/{created['id']}/cancel", headers=h)
+    archived = await client.delete(cabin_url, headers=h)
+    assert archived.status_code == 204

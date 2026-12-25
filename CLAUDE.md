@@ -180,3 +180,7 @@ Goal: Front desk books a free cabin; two people booking the same cabin at once g
 - A guest's bookings: GET /bookings?guest_id=. New booking page keeps dates, cabin and guest in the URL.
 - Today = `today_in(prop.timezone)` (app/core/dates.py) in the route; services take `today` as a parameter. Tests that go through a route count dates from today, never fixed dates.
 - BookingResponse needs cabin and guest loaded: routes return what `get_booking` loads (selectinload), also right after create.
+- Availability: GET /properties/{property_id}/availability (not under /bookings). `check_availability` runs validate_stay, list_available_cabins, price_stay: the same rules and prices as create.
+- Bookings list: date_from/date_to are inclusive days and match every stay that touches the period (`stay && daterange(from, to, '[]')`), including one that began earlier; either may be left out. date_to < date_from is a 422.
+- Cancel: only unconfirmed (past no-shows too), row locked; otherwise 409 INVALID_STATUS.
+- Archive guard: `archive_cabin(..., today)` gives 409 CABIN_HAS_BOOKINGS if a booking is checked_in (whatever its dates) or unconfirmed with check_out > today. Checked only when not yet archived, so archiving twice stays a no-op.

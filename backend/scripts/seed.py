@@ -19,6 +19,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.core.dates import today_in
 from app.core.permissions import Role
 from app.db import make_engine, make_sessionmaker
 from app.models import Cabin, Guest, Membership, Property, User
@@ -196,7 +197,8 @@ async def _cabins(
         # Even for an existing cabin: an earlier run may have stopped between
         # creating and archiving it. Archiving twice changes nothing.
         if seed.archived:
-            await cabins.archive_cabin(session, prop.id, cabin.id)
+            today = today_in(prop.timezone)
+            await cabins.archive_cabin(session, prop.id, cabin.id, today)
 
 
 async def _guests(

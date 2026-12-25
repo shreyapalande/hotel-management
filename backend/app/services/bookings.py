@@ -1,16 +1,18 @@
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
+from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.errors import AppError
-from app.models import Booking, Property
-from app.schemas.bookings import BookingCreate
+from app.models import Booking, BookingStatus, Cabin, Property
+from app.schemas.bookings import AvailabilityParams, BookingCreate, BookingListParams
 from app.services.cabins import get_cabin_for_update
 from app.services.guests import get_guest
-from app.services.pricing import price_stay
+from app.services.pagination import paginate
+from app.services.pricing import StayPrice, price_stay
 
 OVERLAP_CONSTRAINT = "ex_bookings_no_overlap"
 
@@ -67,6 +69,20 @@ class BookingOverlapError(AppError):
     status_code = 409
     code = "BOOKING_OVERLAP"
     message = "The cabin is already booked for the requested dates"
+
+
+class InvalidStatusError(AppError):
+    status_code = 409
+    code = "INVALID_STATUS"
+    message = "The booking's status doesn't allow this"
+
+
+# The only columns a list can be sorted by: the user's text never reaches
+# getattr() or text().
+SORTS = {
+    "check_in": Booking.check_in,
+    "total": Booking.total_price,
+}
 
 
 def _plural(count: int, word: str) -> str:
@@ -160,3 +176,104 @@ async def _commit_or_overlap(session: AsyncSession) -> None:
         if OVERLAP_CONSTRAINT not in str(e.orig):
             raise
         raise BookingOverlapError from e
+
+
+async def list_available_cabins(
+    session: AsyncSession, property_id: int, check_in: date, check_out: date, num_guests: int
+) -> list[Cabin]:
+    """Call validate_stay first: this trusts the dates."""
+    # "some active booking of this cabin overlaps these dates"
+    taken = exists().where(
+        Booking.cabin_id == Cabin.id,
+        Booking.status != BookingStatus.CANCELLED,
+        Booking.stay.overlaps(Range(check_in, check_out, bounds="[)")),
+    )
+    stmt = (
+        select(Cabin)
+        .where(
+            Cabin.property_id == property_id,
+            Cabin.archived_at.is_(None),
+            Cabin.max_capacity >= num_guests,
+            ~taken,
+        )
+        .order_by(Cabin.name, Cabin.id)
+    )
+    return list((await session.scalars(stmt)).all())
+
+
+async def check_availability(
+    session: AsyncSession, prop: Property, params: AvailabilityParams, today: date
+) -> list[tuple[Cabin, StayPrice]]:
+    """Free cabins with their finished price."""
+    # The same rules and pricing as create_booking, so the preview can't
+    # drift from what the booking will cost.
+    validate_stay(prop, params.check_in, params.check_out, params.num_guests, today)
+    cabins = await list_available_cabins(
+        session, prop.id, params.check_in, params.check_out, params.num_guests
+    )
+    return [
+        (
+            cabin,
+            price_stay(
+                cabin,
+                prop,
+                params.check_in,
+                params.check_out,
+                params.num_guests,
+                params.has_breakfast,
+            ),
+        )
+        for cabin in cabins
+    ]
+
+
+async def list_bookings(
+    session: AsyncSession, property_id: int, params: BookingListParams
+) -> tuple[list[Booking], int]:
+    """With cabin and guest loaded, for BookingResponse."""
+    stmt = (
+        select(Booking)
+        .where(Booking.property_id == property_id)
+        .options(selectinload(Booking.cabin), selectinload(Booking.guest))
+    )
+    if params.status is not None:
+        stmt = stmt.where(Booking.status == params.status)
+    if params.cabin_id is not None:
+        stmt = stmt.where(Booking.cabin_id == params.cabin_id)
+    if params.guest_id is not None:
+        stmt = stmt.where(Booking.guest_id == params.guest_id)
+    if params.date_from is not None or params.date_to is not None:
+        # "Touches the period": overlap, not "check_in is inside it", so a stay
+        # that began before date_from is listed. '[]' because both ends are
+        # whole days the user picked; a missing end is unbounded.
+        period = Range(params.date_from, params.date_to, bounds="[]")
+        stmt = stmt.where(Booking.stay.overlaps(period))
+
+    # The schema allows only known sorts, so the lookup can't fail.
+    key = params.sort.removeprefix("-")
+    sort_column = SORTS[key].desc() if params.sort.startswith("-") else SORTS[key]
+    # id last: rows that tie on the sort key keep one fixed order across pages.
+    stmt = stmt.order_by(sort_column, Booking.id)
+    return await paginate(session, stmt, params)
+
+
+async def cancel_booking(session: AsyncSession, property_id: int, booking_id: int) -> Booking:
+    """Only an unconfirmed booking, past ones (no-shows) included."""
+    # Both ids, as in get_booking. The lock makes two cancels at once end as
+    # one 200 and one 409, instead of both reading "unconfirmed".
+    booking = await session.scalar(
+        select(Booking)
+        .where(Booking.property_id == property_id, Booking.id == booking_id)
+        .with_for_update()
+    )
+    if booking is None:
+        raise BookingNotFoundError
+    if booking.status != BookingStatus.UNCONFIRMED:
+        raise InvalidStatusError(
+            f"Only unconfirmed bookings can be cancelled; this one is {booking.status.value}"
+        )
+    # The dates are free again at once: the exclusion constraint and
+    # availability both skip cancelled bookings.
+    booking.status = BookingStatus.CANCELLED
+    await session.commit()
+    return booking
