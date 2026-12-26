@@ -47,6 +47,8 @@ class Action:
     body: "Callable[[World], dict[str, Any]] | None" = None
     # Query parameters, for GET routes that require some.
     query: "Callable[[World], dict[str, Any]] | None" = None
+    # Changes the world first, for actions that need another starting state.
+    prepare: "Callable[[World], None] | None" = None
 
 
 def _availability_query(world: "World") -> dict[str, Any]:
@@ -70,6 +72,14 @@ def _booking_body(world: "World") -> dict[str, Any]:
         "check_out": (check_in + timedelta(days=2)).isoformat(),
         "num_guests": 1,
     }
+
+
+def _check_in_body(world: "World") -> dict[str, Any]:
+    return {"amount_paid": str(world.booking.total_price)}
+
+
+def _guest_is_checked_in(world: "World") -> None:
+    world.booking.status = BookingStatus.CHECKED_IN
 
 
 # Bodies are ones the lowest allowed role (Manager) may send, so an allowed
@@ -192,6 +202,29 @@ ACTIONS = [
         Permission.BOOKING_CANCEL,
         200,
     ),
+    Action(
+        "check-in quote",
+        "GET",
+        f"{PREFIX}/bookings/{{booking_id}}/check-in",
+        Permission.BOOKING_CHECKIN,
+        200,
+    ),
+    Action(
+        "check in",
+        "POST",
+        f"{PREFIX}/bookings/{{booking_id}}/check-in",
+        Permission.BOOKING_CHECKIN,
+        200,
+        body=_check_in_body,
+    ),
+    Action(
+        "check out",
+        "POST",
+        f"{PREFIX}/bookings/{{booking_id}}/check-out",
+        Permission.BOOKING_CHECKOUT,
+        200,
+        prepare=_guest_is_checked_in,
+    ),
 ]
 CALLERS: list[Role | None] = [Role.OWNER, Role.MANAGER, Role.FRONT_DESK, Role.VIEWER, None]
 
@@ -204,7 +237,7 @@ class World:
     invitation: Invitation  # open, for a Viewer: the {invitation_id}
     cabin: Cabin  # the {cabin_id}; no bookings, so archiving it gives 204
     guest: Guest  # the {guest_id}
-    booking: Booking  # the {booking_id}: unconfirmed, on booked_cabin
+    booking: Booking  # the {booking_id}: unconfirmed, on booked_cabin, starts today
     outsider: User  # owns other_prop, not a member of prop
     other_prop: Property
     other_viewer: Membership  # for the cross-tenant tests
@@ -239,9 +272,10 @@ async def world(db_session: AsyncSession) -> World:
     cabin = await make_cabin(db_session, prop)
     guest = await make_guest(db_session, prop)
     # Its own cabin, so "archive cabin" on `cabin` isn't refused for it.
-    # Dates from today, a month out: clear of _booking_body's dates.
+    # Starts today, so it can be checked in; two nights, so a test that runs
+    # over midnight still passes.
     booked_cabin = await make_cabin(db_session, prop, "Booked Cabin")
-    start = today_in(prop.timezone) + timedelta(days=30)
+    start = today_in(prop.timezone)
     booking = await make_booking(
         db_session, booked_cabin, guest, check_in=start, check_out=start + timedelta(days=2)
     )
@@ -290,10 +324,17 @@ def _expected(action: Action, caller: Role | None) -> int:
 @pytest.mark.parametrize("caller", CALLERS, ids=lambda c: c.value if c else "outsider")
 @pytest.mark.parametrize("action", ACTIONS, ids=lambda a: a.name)
 async def test_permission_matrix(
-    client: AsyncClient, world: World, action: Action, caller: Role | None
+    client: AsyncClient,
+    db_session: AsyncSession,
+    world: World,
+    action: Action,
+    caller: Role | None,
 ) -> None:
     user = world.outsider if caller is None else world.callers[caller]
     expected = _expected(action, caller)
+    if action.prepare:
+        action.prepare(world)
+        await db_session.commit()
 
     json = action.body(world) if action.body else action.json
     params = action.query(world) if action.query else None

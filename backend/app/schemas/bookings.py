@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
@@ -77,6 +77,28 @@ class BookingCreate(BaseModel):
     has_breakfast: bool = False
     # Same rules as guest notes: at most 2000 characters, blank saved as NULL.
     notes: Notes = None
+
+
+class CheckInQuote(BaseModel):
+    """What to charge at check-in, so the frontend never adds up money itself.
+    Both breakfast fields are null when breakfast is already included."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    total: Decimal
+    breakfast_extra: Decimal | None
+    total_with_breakfast: Decimal | None
+
+
+class CheckInRequest(BaseModel):
+    """amount_paid is what staff took from the guest, not a price to set: it
+    must equal the server's total, or nothing happens."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    add_breakfast: bool = False
+    # As wide as bookings.total_price.
+    amount_paid: Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
 
 
 class BookingCabin(BaseModel):
