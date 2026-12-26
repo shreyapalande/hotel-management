@@ -17,6 +17,7 @@ from app.schemas.bookings import (
     BookingResponse,
     CheckInQuote,
     CheckInRequest,
+    TodayResponse,
 )
 from app.schemas.pagination import Page
 from app.services import bookings as bookings_service
@@ -24,7 +25,7 @@ from app.services.properties import get_property
 
 router = APIRouter(prefix="/properties/{property_id}/bookings", tags=["bookings"])
 # Availability is about cabins, not bookings: its own path, not
-# /bookings/availability next to /bookings/{booking_id}.
+# /bookings/availability next to /bookings/{booking_id}. The same for today.
 property_router = APIRouter(prefix="/properties/{property_id}", tags=["bookings"])
 
 # The caller's membership, after require_permission has checked it. Services
@@ -55,6 +56,15 @@ async def check_availability(
         )
         for cabin, price in rows
     ]
+
+
+@property_router.get("/today")
+async def get_today(session: SessionDep, actor: ReadMembership) -> TodayResponse:
+    """Arrivals (late ones too), departures (overdue ones too) and guests staying."""
+    prop = await get_property(session, actor.property_id)
+    # "Today" in the property's timezone, not the server's.
+    board = await bookings_service.list_today(session, prop, today_in(prop.timezone))
+    return TodayResponse.model_validate(board)
 
 
 @router.get("")

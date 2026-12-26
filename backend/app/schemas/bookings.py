@@ -139,3 +139,15 @@ class BookingResponse(BaseModel):
     checked_out_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class TodayResponse(BaseModel):
+    """Not paged: each list holds at most one booking per cabin."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    # The hotel's date, for the page to show instead of the browser's own.
+    date: date
+    arrivals: list[BookingResponse]
+    departures: list[BookingResponse]
+    staying: list[BookingResponse]

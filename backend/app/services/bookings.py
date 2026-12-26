@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import exists, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -417,3 +417,45 @@ async def check_out(
     booking.checked_out_at = now
     await session.commit()
     return booking
+
+
+@dataclass(frozen=True)
+class TodayBoard:
+    date: date
+    arrivals: list[Booking]
+    departures: list[Booking]
+    staying: list[Booking]
+
+
+async def list_today(session: AsyncSession, prop: Property, today: date) -> TodayBoard:
+    """Who arrives, leaves and stays on the hotel's current day. With cabin and
+    guest loaded, for BookingResponse."""
+    # Late arrivals included, until their check-out day.
+    arriving = and_(
+        Booking.status == BookingStatus.UNCONFIRMED,
+        Booking.check_in <= today,
+        Booking.check_out > today,
+    )
+    # No dates: a guest who should have left yesterday is still in the cabin.
+    in_house = Booking.status == BookingStatus.CHECKED_IN
+
+    # No pages: a cabin has at most one booking in each group. Arriving stays
+    # all include tonight, so ex_bookings_no_overlap allows one per cabin;
+    # uq_bookings_cabin_checked_in allows one guest in house.
+    stmt = (
+        select(Booking)
+        .join(Booking.cabin)
+        .where(Booking.property_id == prop.id, or_(arriving, in_house))
+        .options(selectinload(Booking.cabin), selectinload(Booking.guest))
+        .order_by(Cabin.name, Booking.id)
+    )
+    bookings = (await session.scalars(stmt)).all()
+
+    arrivals = [b for b in bookings if b.status == BookingStatus.UNCONFIRMED]
+    guests_in = [b for b in bookings if b.status == BookingStatus.CHECKED_IN]
+    return TodayBoard(
+        date=today,
+        arrivals=arrivals,
+        departures=[b for b in guests_in if b.check_out <= today],
+        staying=[b for b in guests_in if b.check_out > today],
+    )

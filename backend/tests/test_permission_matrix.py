@@ -193,6 +193,7 @@ ACTIONS = [
         200,
         query=_availability_query,
     ),
+    Action("today", "GET", f"{PREFIX}/today", Permission.BOOKING_READ, 200),
     Action("list bookings", "GET", f"{PREFIX}/bookings", Permission.BOOKING_READ, 200),
     Action("get booking", "GET", f"{PREFIX}/bookings/{{booking_id}}", Permission.BOOKING_READ, 200),
     Action(
