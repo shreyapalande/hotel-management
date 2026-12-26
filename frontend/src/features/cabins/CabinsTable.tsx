@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { Link } from "react-router";
 
 import { useArchiveCabin, useRestoreCabin } from "../../api/cabins";
+import { ApiError } from "../../api/client";
 import type { Cabin } from "../../api/types";
 import { rowButtonClass as buttonClass } from "../../components/buttonStyles";
 import { errorMessage } from "../../components/errorMessage";
@@ -36,6 +38,20 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
       {actionError !== null && (
         <p role="alert" className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-800">
           {errorMessage(actionError)}
+          {/* Refused while the cabin has open bookings: show them, to cancel. */}
+          {actionError instanceof ApiError &&
+            actionError.code === "CABIN_HAS_BOOKINGS" &&
+            archive.variables !== undefined && (
+              <>
+                {" "}
+                <Link
+                  to={`/p/${propertyId}/bookings?cabin_id=${archive.variables}`}
+                  className="font-medium underline"
+                >
+                  See its bookings
+                </Link>
+              </>
+            )}
         </p>
       )}
       <table aria-busy={stale} className={`w-full text-left text-sm ${stale ? "opacity-60" : ""}`}>

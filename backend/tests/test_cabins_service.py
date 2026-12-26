@@ -1,16 +1,17 @@
 """The cabins service, called directly. test_cabins_api.py checks the routes."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Cabin, Property
+from app.models import BookingStatus, Cabin, Property
 from app.schemas.cabins import CabinCreate, CabinListParams, CabinUpdate
 from app.services.cabins import (
+    CabinHasBookingsError,
     CabinNameTakenError,
     CabinNotFoundError,
     DiscountExceedsPriceError,
@@ -20,7 +21,10 @@ from app.services.cabins import (
     restore_cabin,
     update_cabin,
 )
-from tests.factories import make_cabin, make_property, make_user
+from tests.factories import make_booking, make_cabin, make_guest, make_property, make_user
+
+# archive_cabin takes "today" as an argument, so a fixed date is safe here.
+TODAY = date(2027, 3, 1)
 
 
 @dataclass
@@ -202,11 +206,11 @@ async def test_rename_to_an_archived_cabins_name_is_taken(
 async def test_archiving_twice_keeps_the_first_timestamp(
     db_session: AsyncSession, world: World
 ) -> None:
-    await archive_cabin(db_session, world.prop.id, world.plain.id)
+    await archive_cabin(db_session, world.prop.id, world.plain.id, TODAY)
     first = world.plain.archived_at
     assert first is not None
 
-    await archive_cabin(db_session, world.prop.id, world.plain.id)
+    await archive_cabin(db_session, world.prop.id, world.plain.id, TODAY)
     assert world.plain.archived_at == first
 
 
@@ -220,9 +224,80 @@ async def test_archive_and_restore_of_another_propertys_cabin_are_not_found(
     db_session: AsyncSession, world: World
 ) -> None:
     with pytest.raises(CabinNotFoundError):
-        await archive_cabin(db_session, world.prop.id, world.other_cabin.id)
+        await archive_cabin(db_session, world.prop.id, world.other_cabin.id, TODAY)
     with pytest.raises(CabinNotFoundError):
         await restore_cabin(db_session, world.prop.id, world.other_cabin.id)
+
+
+# --- archive guard ---
+# TODAY is 2027-03-01: "yesterday" is 02-28.
+
+
+@pytest.mark.parametrize(
+    ("status", "check_in", "check_out"),
+    [
+        (BookingStatus.UNCONFIRMED, date(2027, 3, 10), date(2027, 3, 12)),  # upcoming
+        (BookingStatus.UNCONFIRMED, date(2027, 2, 27), date(2027, 3, 2)),  # stay runs over today
+        (BookingStatus.CHECKED_IN, date(2027, 2, 27), date(2027, 3, 2)),
+        # Should have left yesterday but is still checked in: the guest is there.
+        (BookingStatus.CHECKED_IN, date(2027, 2, 25), date(2027, 2, 28)),
+    ],
+    ids=["upcoming", "unconfirmed-today", "checked-in", "checked-in-overdue"],
+)
+async def test_archive_is_refused_while_the_cabin_has_open_bookings(
+    db_session: AsyncSession,
+    world: World,
+    status: BookingStatus,
+    check_in: date,
+    check_out: date,
+) -> None:
+    guest = await make_guest(db_session, world.prop)
+    await make_booking(
+        db_session, world.plain, guest, check_in=check_in, check_out=check_out, status=status
+    )
+
+    with pytest.raises(CabinHasBookingsError) as exc:
+        await archive_cabin(db_session, world.prop.id, world.plain.id, TODAY)
+    assert exc.value.status_code == 409
+    assert world.plain.archived_at is None
+
+
+@pytest.mark.parametrize(
+    ("status", "check_in", "check_out"),
+    [
+        (BookingStatus.UNCONFIRMED, date(2027, 2, 26), date(2027, 3, 1)),  # leaves today
+        (BookingStatus.CANCELLED, date(2027, 3, 10), date(2027, 3, 12)),
+        (BookingStatus.CHECKED_OUT, date(2027, 2, 27), date(2027, 3, 2)),
+    ],
+    ids=["unconfirmed-leaves-today", "cancelled", "checked-out"],
+)
+async def test_archive_is_allowed_when_no_booking_is_open(
+    db_session: AsyncSession,
+    world: World,
+    status: BookingStatus,
+    check_in: date,
+    check_out: date,
+) -> None:
+    guest = await make_guest(db_session, world.prop)
+    await make_booking(
+        db_session, world.plain, guest, check_in=check_in, check_out=check_out, status=status
+    )
+
+    await archive_cabin(db_session, world.prop.id, world.plain.id, TODAY)
+    assert world.plain.archived_at is not None
+
+
+async def test_archiving_an_archived_cabin_still_changes_nothing(
+    db_session: AsyncSession, world: World
+) -> None:
+    # A booking on an already archived cabin (possible only for rows made
+    # before the guard): archiving again is still a quiet no-op, not a 409.
+    first = world.archived.archived_at
+    guest = await make_guest(db_session, world.prop)
+    await make_booking(db_session, world.archived, guest)
+
+    await archive_cabin(db_session, world.prop.id, world.archived.id, TODAY)
+    assert world.archived.archived_at == first
 
 
 async def test_pages_do_not_overlap_when_prices_are_equal(db_session: AsyncSession) -> None:

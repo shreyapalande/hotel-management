@@ -6,8 +6,9 @@ import { useGuest } from "../../api/guests";
 import { buttonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
-import { formatDate } from "../../components/formatDate";
+import { formatTimestamp } from "../../components/formatTimestamp";
 import { Loading } from "../../components/Loading";
+import { GuestBookings } from "../bookings/GuestBookings";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { GuestFormDialog } from "./GuestFormDialog";
 
@@ -59,11 +60,10 @@ function GuestDetail({ guestId }: { guestId: number }) {
         <Detail label="Phone" value={data.phone} />
         <Detail label="Nationality" value={data.nationality} />
         <Detail label="Notes" value={data.notes} />
-        <Detail label="Added" value={formatDate(data.created_at)} />
+        <Detail label="Added" value={formatTimestamp(data.created_at)} />
       </dl>
 
-      <h3 className="mt-8 mb-2 font-semibold text-gray-900">Bookings</h3>
-      <p className="text-sm text-gray-600">Bookings arrive in week 5.</p>
+      <GuestBookings guestId={data.id} />
 
       {editing && <GuestFormDialog key={data.id} guest={data} onClose={() => setEditing(false)} />}
     </section>

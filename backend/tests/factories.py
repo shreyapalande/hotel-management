@@ -2,14 +2,23 @@
 commit; each test's transaction is rolled back at the end anyway."""
 
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Role
 from app.core.security import create_access_token
-from app.models import Cabin, Guest, Invitation, Membership, Property, User
+from app.models import (
+    Booking,
+    BookingStatus,
+    Cabin,
+    Guest,
+    Invitation,
+    Membership,
+    Property,
+    User,
+)
 
 
 async def make_user(db: AsyncSession, email: str, full_name: str | None = None) -> User:
@@ -85,6 +94,46 @@ async def make_guest(
     db.add(guest)
     await db.flush()
     return guest
+
+
+async def make_booking(
+    db: AsyncSession,
+    cabin: Cabin,
+    guest: Guest,
+    *,
+    check_in: date = date(2027, 3, 10),
+    check_out: date = date(2027, 3, 12),
+    num_guests: int = 1,
+    status: BookingStatus = BookingStatus.UNCONFIRMED,
+    cabin_price: Decimal = Decimal("200.00"),
+    extras_price: Decimal = Decimal("0.00"),
+    total_price: Decimal | None = None,
+    prop: Property | None = None,
+    created_by: User | None = None,
+) -> Booking:
+    """A row written straight to the table: no service rules (past dates,
+    capacity, pricing), so constraint tests can build any row they need.
+
+    Fixed future dates, so tests never depend on today. total_price defaults
+    to cabin_price + extras_price. property_id comes from the cabin unless
+    `prop` is given, which lets a test aim one composite FK at another hotel.
+    """
+    booking = Booking(
+        property_id=prop.id if prop else cabin.property_id,
+        cabin_id=cabin.id,
+        guest_id=guest.id,
+        check_in=check_in,
+        check_out=check_out,
+        num_guests=num_guests,
+        status=status,
+        cabin_price=cabin_price,
+        extras_price=extras_price,
+        total_price=cabin_price + extras_price if total_price is None else total_price,
+        created_by=created_by.id if created_by else None,
+    )
+    db.add(booking)
+    await db.flush()
+    return booking
 
 
 def auth_headers(user: User) -> dict[str, str]:

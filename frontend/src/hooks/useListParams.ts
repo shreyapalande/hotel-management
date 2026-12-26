@@ -13,7 +13,9 @@ export function useListParams<T extends object>(schema: z.ZodType<T>) {
   const [searchParams, setSearchParams] = useSearchParams();
   const params = schema.parse(Object.fromEntries(searchParams));
 
-  function setParams(changes: Partial<T>, options?: { replace?: boolean }) {
+  // state: history state for the new entry (the New booking page keeps a
+  // notice and form values there).
+  function setParams(changes: Partial<T>, options?: { replace?: boolean; state?: unknown }) {
     const next = new URLSearchParams(searchParams);
     for (const [key, value] of Object.entries(changes)) {
       if (value === undefined || value === "") {

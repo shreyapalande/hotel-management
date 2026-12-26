@@ -20,5 +20,8 @@ export default defineConfig({
     // `// @vitest-environment jsdom` on their first line.
     environment: "node",
     setupFiles: ["./src/test/setup.ts"],
+    // West of UTC on every machine (CI usually runs in UTC): there, reading
+    // "2027-01-05" in local time shows January 4, so the date tests can catch it.
+    env: { TZ: "America/New_York" },
   },
 });

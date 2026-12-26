@@ -1,4 +1,7 @@
 import type {
+  AvailabilityItem,
+  Booking,
+  BookingCreate,
   Cabin,
   CabinCreate,
   CabinUpdate,
@@ -32,6 +35,8 @@ export const MEMBERS = `${LODGE_PATH}/members`;
 export const INVITATIONS = `${LODGE_PATH}/invitations`;
 export const CABINS = `${LODGE_PATH}/cabins`;
 export const GUESTS = `${LODGE_PATH}/guests`;
+export const BOOKINGS = `${LODGE_PATH}/bookings`;
+export const AVAILABILITY = `${LODGE_PATH}/availability`;
 
 // A copy of backend/app/core/permissions.py (ROLE_PERMISSIONS, assignable_roles).
 // Keep the two in step: these tests trust the backend's table.
@@ -176,6 +181,82 @@ export const BOB: Guest = {
   created_at: CREATED,
 };
 
+// --- Bookings and availability ---
+
+/** Lakeside Lodge's breakfast price, per guest per night. */
+export const BREAKFAST = "15.00";
+
+/** Ann in Cedar, 5 to 8 January 2027 (3 nights), 2 guests, breakfast: unconfirmed. */
+export const ANN_AT_CEDAR: Booking = {
+  id: 1,
+  cabin: { id: CEDAR.id, name: CEDAR.name },
+  guest: { id: ANN.id, name: ANN.full_name },
+  check_in: "2027-01-05",
+  check_out: "2027-01-08",
+  num_guests: 2,
+  status: "unconfirmed",
+  has_breakfast: true,
+  cabin_price: "540.00", // (200 - 20) x 3 nights
+  extras_price: "90.00", // 15 x 3 nights x 2 guests
+  total_price: "630.00",
+  is_paid: false,
+  notes: null,
+  checked_in_at: null,
+  checked_out_at: null,
+  created_at: CREATED,
+  updated_at: CREATED,
+};
+/** Bob in Birch, cancelled: Cancel isn't offered for it. */
+export const BOB_AT_BIRCH: Booking = {
+  ...ANN_AT_CEDAR,
+  id: 2,
+  cabin: { id: BIRCH.id, name: BIRCH.name },
+  guest: { id: BOB.id, name: BOB.full_name },
+  check_in: "2027-01-10",
+  check_out: "2027-01-12",
+  num_guests: 1,
+  status: "cancelled",
+  has_breakfast: false,
+  cabin_price: "240.00",
+  extras_price: "0.00",
+  total_price: "240.00",
+};
+
+/** Money as the backend sends it, from whole cents: "540.00". */
+function money(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+function cents(value: string): number {
+  return Math.round(Number(value) * 100);
+}
+
+/**
+ * GET /availability as the backend answers it for Birch and Cedar: every
+ * cabin that sleeps num_guests, with its finished prices (the server's job;
+ * the page must only show them). Nothing is ever booked here: a test that
+ * needs a cabin to be taken overrides the route.
+ */
+export function availabilityFor(query: URLSearchParams): AvailabilityItem[] {
+  const checkIn = query.get("check_in") ?? "";
+  const checkOut = query.get("check_out") ?? "";
+  const guests = Number(query.get("num_guests") ?? "1");
+  const breakfast = query.get("has_breakfast") === "true";
+  const nights = Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000);
+  return [BIRCH, CEDAR]
+    .filter((c) => c.max_capacity >= guests)
+    .map((c) => {
+      const cabinCents = (cents(c.regular_price) - cents(c.discount)) * nights;
+      const extrasCents = breakfast ? cents(BREAKFAST) * nights * guests : 0;
+      return {
+        cabin: { id: c.id, name: c.name, max_capacity: c.max_capacity, image_url: c.image_url },
+        nights,
+        cabin_price: money(cabinCents),
+        extras_price: money(extrasCents),
+        total_price: money(cabinCents + extrasCents),
+      };
+    });
+}
+
 /** `count` cabins named Cabin 1, Cabin 2..., for lists longer than a page. */
 export function manyCabins(count: number): Cabin[] {
   return Array.from({ length: count }, (_, i) => ({ ...BIRCH, id: i + 1, name: `Cabin ${i + 1}` }));
@@ -264,6 +345,11 @@ export function propertyRoutes(session: Session, role: Role): Record<string, Rou
       if (cabin === undefined) return apiError(404, "CABIN_NOT_FOUND", "Cabin not found");
       return json(200, { ...cabin, ...(bodyOf(init) as CabinUpdate) });
     }),
+    [`GET ${CABINS}/:cid`]: guarded("cabin.read", (_init, params) => {
+      const cabin = [BIRCH, CEDAR].find((c) => String(c.id) === params.cid);
+      if (cabin === undefined) return apiError(404, "CABIN_NOT_FOUND", "Cabin not found");
+      return json(200, cabin);
+    }),
     [`DELETE ${CABINS}/:cid`]: guarded("cabin.write", () => new Response(null, { status: 204 })),
     [`POST ${CABINS}/:cid/restore`]: guarded("cabin.write", () => json(200, BIRCH)),
     [`GET ${GUESTS}`]: guarded("guest.read", (_init, _params, query) => {
@@ -285,6 +371,58 @@ export function propertyRoutes(session: Session, role: Role): Record<string, Rou
       if (guest === undefined) return apiError(404, "GUEST_NOT_FOUND", "Guest not found");
       return json(200, { ...guest, ...(bodyOf(init) as GuestUpdate) });
     }),
+    [`GET ${AVAILABILITY}`]: guarded("booking.read", (_init, _params, query) =>
+      json(200, availabilityFor(query)),
+    ),
+    [`GET ${BOOKINGS}`]: guarded("booking.read", (_init, _params, query) =>
+      json(200, pageOf([ANN_AT_CEDAR, BOB_AT_BIRCH], query)),
+    ),
+    [`GET ${BOOKINGS}/:bid`]: guarded("booking.read", (_init, params) => {
+      const booking = [ANN_AT_CEDAR, BOB_AT_BIRCH].find((b) => String(b.id) === params.bid);
+      if (booking === undefined) return bookingNotFound();
+      return json(200, booking);
+    }),
+    [`POST ${BOOKINGS}`]: guarded("booking.create", (init) => {
+      // The booking as the server makes it: its prices, the names it loads.
+      const body = bodyOf(init) as BookingCreate;
+      const query = new URLSearchParams({
+        check_in: body.check_in,
+        check_out: body.check_out,
+        num_guests: String(body.num_guests),
+        has_breakfast: String(body.has_breakfast ?? false),
+      });
+      const item = availabilityFor(query).find((a) => a.cabin.id === body.cabin_id);
+      const guest = [ANN, BOB].find((g) => g.id === body.guest_id);
+      if (item === undefined) return apiError(404, "CABIN_NOT_FOUND", "Cabin not found");
+      if (guest === undefined) return apiError(404, "GUEST_NOT_FOUND", "Guest not found");
+      const created: Booking = {
+        ...ANN_AT_CEDAR,
+        id: 3,
+        cabin: { id: item.cabin.id, name: item.cabin.name },
+        guest: { id: guest.id, name: guest.full_name },
+        check_in: body.check_in,
+        check_out: body.check_out,
+        num_guests: body.num_guests,
+        has_breakfast: body.has_breakfast ?? false,
+        cabin_price: item.cabin_price,
+        extras_price: item.extras_price,
+        total_price: item.total_price,
+        notes: body.notes ?? null,
+      };
+      return json(201, created);
+    }),
+    [`POST ${BOOKINGS}/:bid/cancel`]: guarded("booking.cancel", (_init, params) => {
+      const booking = [ANN_AT_CEDAR, BOB_AT_BIRCH].find((b) => String(b.id) === params.bid);
+      if (booking === undefined) return bookingNotFound();
+      if (booking.status !== "unconfirmed") {
+        return apiError(
+          409,
+          "INVALID_STATUS",
+          `Only unconfirmed bookings can be cancelled; this one is ${booking.status}`,
+        );
+      }
+      return json(200, { ...booking, status: "cancelled" });
+    }),
     [`POST ${PREVIEW}`]: guarded(null, () => json(200, ADA_PREVIEW)),
     [`POST ${ACCEPT}`]: guarded(null, () => json(200, { property_id: LODGE.id, role: "viewer" })),
   };
@@ -297,6 +435,10 @@ export function bodyOf(init: RequestInit): unknown {
 
 function memberNotFound(): Response {
   return apiError(404, "MEMBER_NOT_FOUND", "Member not found");
+}
+
+function bookingNotFound(): Response {
+  return apiError(404, "BOOKING_NOT_FOUND", "Booking not found");
 }
 
 /** The backend's { error: { code, message } } with this status. */

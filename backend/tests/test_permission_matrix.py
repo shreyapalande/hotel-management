@@ -7,8 +7,9 @@ from ROLE_PERMISSIONS, so editing a role's permissions changes exactly the
 cases it should. The route coverage test fails when a route has no row.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -16,12 +17,14 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.dates import today_in
 from app.core.permissions import ROLE_PERMISSIONS, Permission, Role
 from app.main import create_app
-from app.models import Cabin, Guest, Invitation, Membership, Property, User
+from app.models import Booking, BookingStatus, Cabin, Guest, Invitation, Membership, Property, User
 from tests.factories import (
     add_member,
     auth_headers,
+    make_booking,
     make_cabin,
     make_guest,
     make_invitation,
@@ -40,6 +43,33 @@ class Action:
     permission: Permission
     ok: int  # status when allowed
     json: dict[str, Any] | None = None
+    # For bodies that need the world's ids or today's date; used instead of json.
+    body: "Callable[[World], dict[str, Any]] | None" = None
+    # Query parameters, for GET routes that require some.
+    query: "Callable[[World], dict[str, Any]] | None" = None
+
+
+def _availability_query(world: "World") -> dict[str, Any]:
+    check_in = today_in(world.prop.timezone) + timedelta(days=7)
+    return {
+        "check_in": check_in.isoformat(),
+        "check_out": (check_in + timedelta(days=2)).isoformat(),
+        "num_guests": 1,
+    }
+
+
+def _booking_body(world: "World") -> dict[str, Any]:
+    # Counted from today, never a fixed date: the route uses the real clock.
+    # Each role's case runs in its own rolled-back transaction, so they can't
+    # overlap each other.
+    check_in = today_in(world.prop.timezone) + timedelta(days=7)
+    return {
+        "cabin_id": world.cabin.id,
+        "guest_id": world.guest.id,
+        "check_in": check_in.isoformat(),
+        "check_out": (check_in + timedelta(days=2)).isoformat(),
+        "num_guests": 1,
+    }
 
 
 # Bodies are ones the lowest allowed role (Manager) may send, so an allowed
@@ -137,6 +167,31 @@ ACTIONS = [
         200,
         {"phone": "+1 555 0100"},
     ),
+    Action(
+        "create booking",
+        "POST",
+        f"{PREFIX}/bookings",
+        Permission.BOOKING_CREATE,
+        201,
+        body=_booking_body,
+    ),
+    Action(
+        "availability",
+        "GET",
+        f"{PREFIX}/availability",
+        Permission.BOOKING_READ,
+        200,
+        query=_availability_query,
+    ),
+    Action("list bookings", "GET", f"{PREFIX}/bookings", Permission.BOOKING_READ, 200),
+    Action("get booking", "GET", f"{PREFIX}/bookings/{{booking_id}}", Permission.BOOKING_READ, 200),
+    Action(
+        "cancel booking",
+        "POST",
+        f"{PREFIX}/bookings/{{booking_id}}/cancel",
+        Permission.BOOKING_CANCEL,
+        200,
+    ),
 ]
 CALLERS: list[Role | None] = [Role.OWNER, Role.MANAGER, Role.FRONT_DESK, Role.VIEWER, None]
 
@@ -147,8 +202,9 @@ class World:
     callers: dict[Role, User]  # one member per role
     target: User  # a Viewer, the {user_id} the member routes act on
     invitation: Invitation  # open, for a Viewer: the {invitation_id}
-    cabin: Cabin  # the {cabin_id}
+    cabin: Cabin  # the {cabin_id}; no bookings, so archiving it gives 204
     guest: Guest  # the {guest_id}
+    booking: Booking  # the {booking_id}: unconfirmed, on booked_cabin
     outsider: User  # owns other_prop, not a member of prop
     other_prop: Property
     other_viewer: Membership  # for the cross-tenant tests
@@ -156,6 +212,7 @@ class World:
     other_cabin: Cabin  # active
     other_archived_cabin: Cabin  # for restore: on an active cabin it changes nothing
     other_guest: Guest
+    other_booking: Booking  # unconfirmed
 
     def url(self, action: Action, prop: Property | None = None) -> str:
         return action.path.format(
@@ -164,6 +221,7 @@ class World:
             invitation_id=self.invitation.id,
             cabin_id=self.cabin.id,
             guest_id=self.guest.id,
+            booking_id=self.booking.id,
         )
 
 
@@ -180,6 +238,13 @@ async def world(db_session: AsyncSession) -> World:
     invitation = await make_invitation(db_session, prop, "invited@example.com")
     cabin = await make_cabin(db_session, prop)
     guest = await make_guest(db_session, prop)
+    # Its own cabin, so "archive cabin" on `cabin` isn't refused for it.
+    # Dates from today, a month out: clear of _booking_body's dates.
+    booked_cabin = await make_cabin(db_session, prop, "Booked Cabin")
+    start = today_in(prop.timezone) + timedelta(days=30)
+    booking = await make_booking(
+        db_session, booked_cabin, guest, check_in=start, check_out=start + timedelta(days=2)
+    )
 
     outsider = await make_user(db_session, "outsider@example.com")
     other_prop = await make_property(db_session, outsider, "Other Hotel")
@@ -190,6 +255,9 @@ async def world(db_session: AsyncSession) -> World:
     other_archived_cabin = await make_cabin(db_session, other_prop, "Other Archived")
     other_archived_cabin.archived_at = datetime.now(UTC)
     other_guest = await make_guest(db_session, other_prop, "Other Guest")
+    other_booking = await make_booking(
+        db_session, other_cabin, other_guest, check_in=start, check_out=start + timedelta(days=2)
+    )
 
     await db_session.commit()  # releases the savepoint; the test still rolls back
     return World(
@@ -199,6 +267,7 @@ async def world(db_session: AsyncSession) -> World:
         invitation=invitation,
         cabin=cabin,
         guest=guest,
+        booking=booking,
         outsider=outsider,
         other_prop=other_prop,
         other_viewer=other_viewer,
@@ -206,6 +275,7 @@ async def world(db_session: AsyncSession) -> World:
         other_cabin=other_cabin,
         other_archived_cabin=other_archived_cabin,
         other_guest=other_guest,
+        other_booking=other_booking,
     )
 
 
@@ -225,8 +295,10 @@ async def test_permission_matrix(
     user = world.outsider if caller is None else world.callers[caller]
     expected = _expected(action, caller)
 
+    json = action.body(world) if action.body else action.json
+    params = action.query(world) if action.query else None
     response = await client.request(
-        action.method, world.url(action), json=action.json, headers=auth_headers(user)
+        action.method, world.url(action), json=json, params=params, headers=auth_headers(user)
     )
 
     assert response.status_code == expected, response.text
@@ -400,8 +472,47 @@ async def test_lists_never_show_another_propertys_rows(client: AsyncClient, worl
 
     cabins = (await client.get(f"{base}/cabins", params={"status": "all"}, headers=headers)).json()
     guests = (await client.get(f"{base}/guests", headers=headers)).json()
+    bookings = (await client.get(f"{base}/bookings", headers=headers)).json()
 
-    assert [c["id"] for c in cabins["items"]] == [world.cabin.id]
-    assert cabins["total"] == 1
+    # Sorted by name: "Booked Cabin", then "Cabin 1".
+    assert [c["id"] for c in cabins["items"]] == [world.booking.cabin_id, world.cabin.id]
+    assert cabins["total"] == 2
     assert [g["id"] for g in guests["items"]] == [world.guest.id]
     assert guests["total"] == 1
+    assert [b["id"] for b in bookings["items"]] == [world.booking.id]
+    assert bookings["total"] == 1
+
+
+@pytest.mark.parametrize("by", ["cabin_id", "guest_id"])
+async def test_filtering_bookings_by_another_propertys_id_gives_an_empty_page(
+    client: AsyncClient, world: World, by: str
+) -> None:
+    other_id = world.other_cabin.id if by == "cabin_id" else world.other_guest.id
+
+    response = await client.get(
+        f"/api/v1/properties/{world.prop.id}/bookings",
+        params={by: other_id},
+        headers=auth_headers(world.callers[Role.MANAGER]),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+    assert response.json()["total"] == 0
+
+
+@pytest.mark.parametrize(("method", "suffix"), [("GET", ""), ("POST", "/cancel")])
+async def test_cannot_reach_another_propertys_booking(
+    client: AsyncClient, db_session: AsyncSession, world: World, method: str, suffix: str
+) -> None:
+    response = await client.request(
+        method,
+        f"/api/v1/properties/{world.prop.id}/bookings/{world.other_booking.id}{suffix}",
+        headers=auth_headers(world.callers[Role.MANAGER]),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "BOOKING_NOT_FOUND"
+    status = await db_session.scalar(
+        select(Booking.status).where(Booking.id == world.other_booking.id)
+    )
+    assert status == BookingStatus.UNCONFIRMED

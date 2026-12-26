@@ -6,6 +6,9 @@ import { GuestOnly } from "./features/auth/GuestOnly";
 import { LoginPage } from "./features/auth/LoginPage";
 import { RegisterPage } from "./features/auth/RegisterPage";
 import { RequireAuth } from "./features/auth/RequireAuth";
+import { BookingDetailPage } from "./features/bookings/BookingDetailPage";
+import { BookingsPage } from "./features/bookings/BookingsPage";
+import { NewBookingPage } from "./features/bookings/NewBookingPage";
 import { CabinsPage } from "./features/cabins/CabinsPage";
 import { GuestDetailPage } from "./features/guests/GuestDetailPage";
 import { GuestsPage } from "./features/guests/GuestsPage";
@@ -28,6 +31,9 @@ function App() {
             <Route path="cabins" element={<CabinsPage />} />
             <Route path="guests" element={<GuestsPage />} />
             <Route path="guests/:guestId" element={<GuestDetailPage />} />
+            <Route path="bookings" element={<BookingsPage />} />
+            <Route path="bookings/new" element={<NewBookingPage />} />
+            <Route path="bookings/:bookingId" element={<BookingDetailPage />} />
             <Route path="members" element={<TeamPage />} />
           </Route>
           {/* Behind RequireAuth: a logged-out invitee goes to /login and comes

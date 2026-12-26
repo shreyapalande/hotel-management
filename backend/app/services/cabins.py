@@ -1,11 +1,11 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.models import Cabin
+from app.models import Booking, BookingStatus, Cabin
 from app.schemas.cabins import CabinCreate, CabinListParams, CabinUpdate
 from app.services.pagination import paginate
 
@@ -28,6 +28,12 @@ class CabinNameTakenError(AppError):
     status_code = 409
     code = "CABIN_NAME_TAKEN"
     message = "A cabin with this name already exists (archived cabins keep their names)"
+
+
+class CabinHasBookingsError(AppError):
+    status_code = 409
+    code = "CABIN_HAS_BOOKINGS"
+    message = "The cabin has a guest staying or upcoming bookings; cancel them first"
 
 
 # The only columns a list can be sorted by: the user's text never reaches
@@ -64,7 +70,7 @@ async def list_cabins(
 async def update_cabin(
     session: AsyncSession, property_id: int, cabin_id: int, data: CabinUpdate
 ) -> Cabin:
-    cabin = await _load_for_update(session, property_id, cabin_id)
+    cabin = await get_cabin_for_update(session, property_id, cabin_id)
     changes = data.model_dump(exclude_unset=True)
     # Checked on the merged values: PATCH {"regular_price": 40} on a cabin with
     # a 50 discount must fail, though the request alone looks valid.
@@ -91,7 +97,7 @@ async def _commit_or_name_taken(session: AsyncSession) -> None:
         raise CabinNameTakenError from e
 
 
-async def _load_for_update(session: AsyncSession, property_id: int, cabin_id: int) -> Cabin:
+async def get_cabin_for_update(session: AsyncSession, property_id: int, cabin_id: int) -> Cabin:
     # Both ids: cabin_id alone would let hotel A edit hotel B's cabin. The lock
     # stops another request changing the row between our checks and our write.
     cabin = await session.scalar(
@@ -123,17 +129,39 @@ async def get_cabin(session: AsyncSession, property_id: int, cabin_id: int) -> C
     return cabin
 
 
-async def archive_cabin(session: AsyncSession, property_id: int, cabin_id: int) -> None:
+async def archive_cabin(
+    session: AsyncSession, property_id: int, cabin_id: int, today: date
+) -> None:
     """Archive, never delete. Archiving twice keeps the first timestamp."""
-    cabin = await _load_for_update(session, property_id, cabin_id)
+    # create_booking locks the same row, so a booking can't slip in between
+    # the check below and the archive.
+    cabin = await get_cabin_for_update(session, property_id, cabin_id)
     if cabin.archived_at is None:
+        if await _has_open_bookings(session, property_id, cabin_id, today):
+            raise CabinHasBookingsError
         cabin.archived_at = datetime.now(UTC)
     await session.commit()
 
 
+async def _has_open_bookings(
+    session: AsyncSession, property_id: int, cabin_id: int, today: date
+) -> bool:
+    # A guest checked in is still there whatever the dates say (a late
+    # check-out). An unconfirmed booking matters until its check-out day.
+    open_booking = exists().where(
+        Booking.property_id == property_id,
+        Booking.cabin_id == cabin_id,
+        or_(
+            Booking.status == BookingStatus.CHECKED_IN,
+            and_(Booking.status == BookingStatus.UNCONFIRMED, Booking.check_out > today),
+        ),
+    )
+    return bool(await session.scalar(select(open_booking)))
+
+
 async def restore_cabin(session: AsyncSession, property_id: int, cabin_id: int) -> Cabin:
     """Can't clash on the name: archived cabins keep theirs reserved."""
-    cabin = await _load_for_update(session, property_id, cabin_id)
+    cabin = await get_cabin_for_update(session, property_id, cabin_id)
     cabin.archived_at = None
     await session.commit()
     return cabin

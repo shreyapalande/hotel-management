@@ -279,6 +279,7 @@ export interface paths {
         /**
          * Archive Cabin
          * @description Archives the cabin; nothing is deleted. Archiving twice changes nothing.
+         *     409 CABIN_HAS_BOOKINGS while a guest is staying or a booking is upcoming.
          */
         delete: operations["archive_cabin_api_v1_properties__property_id__cabins__cabin_id__delete"];
         options?: never;
@@ -347,6 +348,88 @@ export interface paths {
          * @description Send only the fields to change. null clears email, phone, nationality or notes.
          */
         patch: operations["update_guest_api_v1_properties__property_id__guests__guest_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/properties/{property_id}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Bookings
+         * @description Newest check-in first by default. date_from/date_to match every stay
+         *     that touches the period.
+         */
+        get: operations["list_bookings_api_v1_properties__property_id__bookings_get"];
+        put?: never;
+        /**
+         * Create Booking
+         * @description The server calculates the prices; the body has no price fields.
+         */
+        post: operations["create_booking_api_v1_properties__property_id__bookings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/properties/{property_id}/bookings/{booking_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Booking */
+        get: operations["get_booking_api_v1_properties__property_id__bookings__booking_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/properties/{property_id}/bookings/{booking_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Booking
+         * @description Only an unconfirmed booking; otherwise 409 INVALID_STATUS.
+         */
+        post: operations["cancel_booking_api_v1_properties__property_id__bookings__booking_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/properties/{property_id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Availability
+         * @description Free cabins for these dates and guests, each with the finished price.
+         */
+        get: operations["check_availability_api_v1_properties__property_id__availability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/properties/{property_id}/invitations": {
@@ -431,6 +514,132 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AvailabilityItem
+         * @description A free cabin with the finished price: the frontend shows these numbers
+         *     and never multiplies money itself.
+         */
+        AvailabilityItem: {
+            cabin: components["schemas"]["AvailableCabin"];
+            /** Nights */
+            nights: number;
+            /** Cabin Price */
+            cabin_price: string;
+            /** Extras Price */
+            extras_price: string;
+            /** Total Price */
+            total_price: string;
+        };
+        /** AvailableCabin */
+        AvailableCabin: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Max Capacity */
+            max_capacity: number;
+            /** Image Url */
+            image_url: string | null;
+        };
+        /** BookingCabin */
+        BookingCabin: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * BookingCreate
+         * @description No price fields: the server calculates them, and extra="forbid" turns
+         *     a sent total_price into a 422.
+         */
+        BookingCreate: {
+            /** Cabin Id */
+            cabin_id: number;
+            /** Guest Id */
+            guest_id: number;
+            /**
+             * Check In
+             * Format: date
+             */
+            check_in: string;
+            /**
+             * Check Out
+             * Format: date
+             */
+            check_out: string;
+            /** Num Guests */
+            num_guests: number;
+            /**
+             * Has Breakfast
+             * @default false
+             */
+            has_breakfast: boolean;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** BookingGuest */
+        BookingGuest: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * BookingResponse
+         * @description Needs booking.cabin and booking.guest loaded (selectinload): reading
+         *     an unloaded relationship in async code raises MissingGreenlet.
+         */
+        BookingResponse: {
+            /** Id */
+            id: number;
+            cabin: components["schemas"]["BookingCabin"];
+            guest: components["schemas"]["BookingGuest"];
+            /**
+             * Check In
+             * Format: date
+             */
+            check_in: string;
+            /**
+             * Check Out
+             * Format: date
+             */
+            check_out: string;
+            /** Num Guests */
+            num_guests: number;
+            status: components["schemas"]["BookingStatus"];
+            /** Has Breakfast */
+            has_breakfast: boolean;
+            /** Cabin Price */
+            cabin_price: string;
+            /** Extras Price */
+            extras_price: string;
+            /** Total Price */
+            total_price: string;
+            /** Is Paid */
+            is_paid: boolean;
+            /** Notes */
+            notes: string | null;
+            /** Checked In At */
+            checked_in_at: string | null;
+            /** Checked Out At */
+            checked_out_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * BookingStatus
+         * @enum {string}
+         */
+        BookingStatus: "unconfirmed" | "checked_in" | "checked_out" | "cancelled";
         /**
          * CabinCreate
          * @description Whether discount <= regular_price is checked by the service, so create
@@ -651,6 +860,17 @@ export interface components {
         /** MemberRoleUpdate */
         MemberRoleUpdate: {
             role: components["schemas"]["Role"];
+        };
+        /** Page[BookingResponse] */
+        Page_BookingResponse_: {
+            /** Items */
+            items: components["schemas"]["BookingResponse"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
         };
         /** Page[CabinResponse] */
         Page_CabinResponse_: {
@@ -1572,6 +1792,181 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GuestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bookings_api_v1_properties__property_id__bookings_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                status?: components["schemas"]["BookingStatus"] | null;
+                cabin_id?: number | null;
+                guest_id?: number | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                sort?: "check_in" | "-check_in" | "total" | "-total";
+            };
+            header?: never;
+            path: {
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BookingResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_booking_api_v1_properties__property_id__bookings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_booking_api_v1_properties__property_id__bookings__booking_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: number;
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_booking_api_v1_properties__property_id__bookings__booking_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: number;
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_availability_api_v1_properties__property_id__availability_get: {
+        parameters: {
+            query: {
+                check_in: string;
+                check_out: string;
+                num_guests: number;
+                has_breakfast?: boolean;
+            };
+            header?: never;
+            path: {
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityItem"][];
                 };
             };
             /** @description Validation Error */
