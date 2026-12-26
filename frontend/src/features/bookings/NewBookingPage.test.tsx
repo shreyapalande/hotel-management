@@ -4,8 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { queriesTo } from "../../test/fakeBackend";
-import { apiError, AVAILABILITY, BOOKINGS, bodyOf, renderAt } from "../../test/propertyBackend";
+import { json, queriesTo } from "../../test/fakeBackend";
+import {
+  ANN_AT_CEDAR,
+  apiError,
+  availabilityFor,
+  AVAILABILITY,
+  BOOKINGS,
+  bodyOf,
+  CEDAR,
+  renderAt,
+} from "../../test/propertyBackend";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -49,6 +58,35 @@ describe("New booking", () => {
     // Straight back on Confirm: Ann is still chosen, no guest step in between
     expect(await screen.findByRole("button", { name: "Confirm booking" })).toBeTruthy();
     expect(screen.getByText(/ann archer/i)).toBeTruthy();
+  });
+
+  it("opens the new booking, not 'isn't available', once the cabin is booked", async () => {
+    const user = userEvent.setup();
+    let booked = false;
+    renderAt(CONFIRM_URL, {
+      role: "front_desk",
+      extra: <CurrentUrl />,
+      routes: {
+        // Like the server: once booked, Cedar isn't free for these dates any more.
+        [`GET ${AVAILABILITY}`]: (_init, _params, query) =>
+          json(
+            200,
+            availabilityFor(query).filter((a) => !(booked && a.cabin.id === CEDAR.id)),
+          ),
+        [`POST ${BOOKINGS}`]: () => {
+          booked = true;
+          return json(201, { ...ANN_AT_CEDAR, id: 3 });
+        },
+        [`GET ${BOOKINGS}/:bid`]: () => json(200, { ...ANN_AT_CEDAR, id: 3 }),
+      },
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Confirm booking" }));
+
+    // The booking's own page (its status badge), and nothing sent us back
+    expect(await screen.findByText("Unconfirmed")).toBeTruthy();
+    expect(currentUrl()).toBe("/p/1/bookings/3");
+    expect(screen.queryByText(/isn't available/i)).toBeNull();
   });
 
   it("sends exactly the booking's fields on Confirm, and no price", async () => {

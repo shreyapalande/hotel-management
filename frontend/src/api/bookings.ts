@@ -80,7 +80,14 @@ function useInvalidateBookings(propertyId: number) {
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: bookingKeys.all(propertyId) }),
-      queryClient.invalidateQueries({ queryKey: availabilityKeys.all(propertyId) }),
+      // Marked stale, not refetched: the Confirm step still shows its answer,
+      // which would now leave out the cabin just booked and send the page back
+      // ("isn't available") instead of to the booking. Every later visit
+      // fetches anew anyway (staleTime 0, gcTime 0).
+      queryClient.invalidateQueries({
+        queryKey: availabilityKeys.all(propertyId),
+        refetchType: "none",
+      }),
     ]);
 }
 
