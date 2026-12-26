@@ -21,7 +21,10 @@ const STAY_FIELDS = ["check_in", "check_out", "num_guests"] as const;
 export function useBookingDraft() {
   const [draft, setParams] = useListParams(bookingDraftSchema);
 
-  function setDraft(changes: Partial<BookingDraft>, options?: { replace?: boolean }) {
+  function setDraft(
+    changes: Partial<BookingDraft>,
+    options?: { replace?: boolean; state?: unknown },
+  ) {
     const stayChanged = STAY_FIELDS.some((key) => key in changes && changes[key] !== draft[key]);
     const next =
       stayChanged && !("cabin_id" in changes) ? { ...changes, cabin_id: undefined } : changes;

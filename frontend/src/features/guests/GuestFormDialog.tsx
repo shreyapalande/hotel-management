@@ -19,14 +19,17 @@ type GuestFormDialogProps = {
   /** The guest to edit, or null to create one. */
   guest: Guest | null;
   onClose: () => void;
+  /** After creating: called instead of opening the new guest's page. */
+  onCreated?: (guest: Guest) => void;
 };
 
 /**
  * Create or edit a guest in a modal. Give it key={guest id}, so it always
  * starts from that guest's own values. After creating, it opens the new
- * guest's page: on the list the new row may be on a page you can't see.
+ * guest's page (on the list the new row may be on a page you can't see),
+ * unless onCreated is given, as on the New booking page.
  */
-export function GuestFormDialog({ guest, onClose }: GuestFormDialogProps) {
+export function GuestFormDialog({ guest, onClose, onCreated }: GuestFormDialogProps) {
   const { propertyId } = usePropertyAccess();
   const navigate = useNavigate();
   const create = useCreateGuest(propertyId);
@@ -53,7 +56,11 @@ export function GuestFormDialog({ guest, onClose }: GuestFormDialogProps) {
         if (guest === null) {
           const created = await create.mutateAsync(toCreate(values));
           close();
-          void navigate(`/p/${propertyId}/guests/${created.id}`);
+          if (onCreated !== undefined) {
+            onCreated(created);
+          } else {
+            void navigate(`/p/${propertyId}/guests/${created.id}`);
+          }
           return;
         }
         const changes = toUpdate(values, dirtyFields);
