@@ -34,6 +34,12 @@ class BookingStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+# The statuses that keep a cabin taken for the booking's dates. Queries use this;
+# ex_bookings_no_overlap below repeats it in SQL, and changing that takes a
+# hand-written migration.
+HOLDS_CABIN = (BookingStatus.UNCONFIRMED, BookingStatus.CHECKED_IN)
+
+
 # VARCHAR + CHECK, like role_type: a new status later is a constraint change,
 # not an ALTER TYPE. The CHECK is named ck_bookings_status.
 status_type = Enum(
@@ -65,10 +71,12 @@ class Booking(Base):
         # of the statement, after properties' CASCADE has removed the bookings.
         ForeignKeyConstraint(["cabin_id", "property_id"], ["cabins.id", "cabins.property_id"]),
         ForeignKeyConstraint(["guest_id", "property_id"], ["guests.id", "guests.property_id"]),
-        # The final guard against double booking: no two active bookings of
-        # one cabin may share a night. Needs the btree_gist extension (for
-        # `cabin_id WITH =`), created by hand in the migration. Its gist index
-        # starts with cabin_id, so cabin_id needs no index of its own.
+        # The final guard against double booking: no two bookings that hold the
+        # cabin (HOLDS_CABIN) may share a night. A checked-out stay doesn't, so
+        # the nights left after an early departure can be sold again. Needs
+        # the btree_gist extension (for `cabin_id WITH =`), created by hand in
+        # the migration. Its gist index starts with cabin_id, so cabin_id needs
+        # no index of its own.
         # Alembic doesn't notice later changes to the WHERE clause: write any
         # such migration by hand.
         ExcludeConstraint(
@@ -76,7 +84,15 @@ class Booking(Base):
             ("stay", "&&"),
             name="ex_bookings_no_overlap",
             using="gist",
-            where=text("status <> 'cancelled'"),
+            where=text("status IN ('unconfirmed', 'checked_in')"),
+        ),
+        # One checked-in guest per cabin, whatever the dates: the rule above
+        # compares booked dates, so it can't see a guest who stays too long.
+        Index(
+            "uq_bookings_cabin_checked_in",
+            "cabin_id",
+            unique=True,
+            postgresql_where=text("status = 'checked_in'"),
         ),
         Index("ix_bookings_property_id_check_in", "property_id", "check_in"),
         Index("ix_bookings_property_id_status", "property_id", "status"),

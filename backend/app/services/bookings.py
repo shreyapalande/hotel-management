@@ -1,20 +1,24 @@
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
 
-from sqlalchemy import exists, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.dates import today_in
 from app.core.errors import AppError
-from app.models import Booking, BookingStatus, Cabin, Property
+from app.models import HOLDS_CABIN, Booking, BookingStatus, Cabin, Property
 from app.schemas.bookings import AvailabilityParams, BookingCreate, BookingListParams
 from app.services.cabins import get_cabin_for_update
 from app.services.guests import get_guest
 from app.services.pagination import paginate
-from app.services.pricing import StayPrice, price_stay
+from app.services.pricing import StayPrice, price_breakfast, price_stay
 
 OVERLAP_CONSTRAINT = "ex_bookings_no_overlap"
+CHECKED_IN_INDEX = "uq_bookings_cabin_checked_in"
 
 
 class CheckoutInvalidError(AppError):
@@ -75,6 +79,30 @@ class InvalidStatusError(AppError):
     status_code = 409
     code = "INVALID_STATUS"
     message = "The booking's status doesn't allow this"
+
+
+class TooEarlyError(AppError):
+    status_code = 409
+    code = "TOO_EARLY"
+    message = "The stay hasn't started yet"
+
+
+class StayEndedError(AppError):
+    status_code = 409
+    code = "STAY_ENDED"
+    message = "The stay has already ended"
+
+
+class TotalChangedError(AppError):
+    status_code = 409
+    code = "TOTAL_CHANGED"
+    message = "The amount paid doesn't match the total"
+
+
+class CabinOccupiedError(AppError):
+    status_code = 409
+    code = "CABIN_OCCUPIED"
+    message = "The cabin still has a guest checked in"
 
 
 # The only columns a list can be sorted by: the user's text never reaches
@@ -182,10 +210,11 @@ async def list_available_cabins(
     session: AsyncSession, property_id: int, check_in: date, check_out: date, num_guests: int
 ) -> list[Cabin]:
     """Call validate_stay first: this trusts the dates."""
-    # "some active booking of this cabin overlaps these dates"
+    # "some booking that holds this cabin overlaps these dates": the same rule
+    # as ex_bookings_no_overlap, so every cabin offered can be booked.
     taken = exists().where(
         Booking.cabin_id == Cabin.id,
-        Booking.status != BookingStatus.CANCELLED,
+        Booking.status.in_(HOLDS_CABIN),
         Booking.stay.overlaps(Range(check_in, check_out, bounds="[)")),
     )
     stmt = (
@@ -273,7 +302,160 @@ async def cancel_booking(session: AsyncSession, property_id: int, booking_id: in
             f"Only unconfirmed bookings can be cancelled; this one is {booking.status.value}"
         )
     # The dates are free again at once: the exclusion constraint and
-    # availability both skip cancelled bookings.
+    # availability only look at bookings that hold the cabin.
     booking.status = BookingStatus.CANCELLED
     await session.commit()
     return booking
+
+
+@dataclass(frozen=True)
+class CheckInPrices:
+    total: Decimal
+    # None when breakfast is already included: there is nothing to add.
+    breakfast_extra: Decimal | None
+    total_with_breakfast: Decimal | None
+
+
+async def quote_check_in(session: AsyncSession, prop: Property, booking_id: int) -> CheckInPrices:
+    """Prices only, whatever the status or day: check_in decides those."""
+    booking = await get_booking(session, prop.id, booking_id)
+    if booking.has_breakfast:
+        return CheckInPrices(booking.total_price, None, None)
+    # The same function as check_in, so the two amounts can't drift apart.
+    extra = price_breakfast(prop, booking.check_in, booking.check_out, booking.num_guests)
+    return CheckInPrices(booking.total_price, extra, booking.total_price + extra)
+
+
+async def check_in(
+    session: AsyncSession,
+    prop: Property,
+    booking_id: int,
+    *,
+    add_breakfast: bool,
+    amount_paid: Decimal,
+    now: datetime,
+) -> Booking:
+    # Only the cabin's id, and no lock: the cabin must be locked first, in the
+    # same order as create_booking, or the two can deadlock. The booking itself
+    # is read below, once its own lock guarantees that it is up to date.
+    cabin_id = await session.scalar(
+        select(Booking.cabin_id).where(Booking.property_id == prop.id, Booking.id == booking_id)
+    )
+    if cabin_id is None:
+        raise BookingNotFoundError
+    await get_cabin_for_update(session, prop.id, cabin_id)
+
+    # Two check-ins at once: the second waits here, then reads "checked_in".
+    booking = await session.scalar(
+        select(Booking)
+        .where(Booking.property_id == prop.id, Booking.id == booking_id)
+        .with_for_update()
+    )
+    if booking is None:
+        raise BookingNotFoundError
+    if booking.status != BookingStatus.UNCONFIRMED:
+        raise InvalidStatusError(
+            f"Only unconfirmed bookings can be checked in; this one is {booking.status.value}"
+        )
+
+    today = today_in(prop.timezone, now)
+    if today < booking.check_in:
+        raise TooEarlyError(f"The stay begins on {booking.check_in.isoformat()}")
+    if today >= booking.check_out:
+        raise StayEndedError(f"The stay ended on {booking.check_out.isoformat()}")
+
+    # Not price_stay: it would use the cabin's price of today and change what
+    # the guest agreed to. Only breakfast is new.
+    adds_breakfast = add_breakfast and not booking.has_breakfast
+    breakfast = (
+        price_breakfast(prop, booking.check_in, booking.check_out, booking.num_guests)
+        if adds_breakfast
+        else Decimal("0.00")
+    )
+    total = booking.total_price + breakfast
+    # Before any change to the booking, so a refusal leaves it as it was.
+    if amount_paid != total:
+        raise TotalChangedError(f"The total is {total}, but the amount paid is {amount_paid}")
+
+    if adds_breakfast:
+        booking.has_breakfast = True
+        booking.extras_price += breakfast
+        booking.total_price = total
+    booking.status = BookingStatus.CHECKED_IN
+    booking.is_paid = True
+    booking.checked_in_at = now
+    await _commit_or_occupied(session)
+    return booking
+
+
+async def _commit_or_occupied(session: AsyncSession) -> None:
+    try:
+        await session.commit()
+    except IntegrityError as e:
+        # Only this index means "someone is still in the cabin".
+        if CHECKED_IN_INDEX not in str(e.orig):
+            raise
+        raise CabinOccupiedError from e
+
+
+async def check_out(
+    session: AsyncSession, prop: Property, booking_id: int, *, now: datetime
+) -> Booking:
+    """On any day, early or late. The dates and prices stay as booked."""
+    booking = await session.scalar(
+        select(Booking)
+        .where(Booking.property_id == prop.id, Booking.id == booking_id)
+        .with_for_update()
+    )
+    if booking is None:
+        raise BookingNotFoundError
+    if booking.status != BookingStatus.CHECKED_IN:
+        raise InvalidStatusError(
+            f"Only checked-in bookings can be checked out; this one is {booking.status.value}"
+        )
+    booking.status = BookingStatus.CHECKED_OUT
+    booking.checked_out_at = now
+    await session.commit()
+    return booking
+
+
+@dataclass(frozen=True)
+class TodayBoard:
+    date: date
+    arrivals: list[Booking]
+    departures: list[Booking]
+    staying: list[Booking]
+
+
+async def list_today(session: AsyncSession, prop: Property, today: date) -> TodayBoard:
+    """Who arrives, leaves and stays on the hotel's current day. With cabin and
+    guest loaded, for BookingResponse."""
+    # Late arrivals included, until their check-out day.
+    arriving = and_(
+        Booking.status == BookingStatus.UNCONFIRMED,
+        Booking.check_in <= today,
+        Booking.check_out > today,
+    )
+    # No dates: a guest who should have left yesterday is still in the cabin.
+    in_house = Booking.status == BookingStatus.CHECKED_IN
+
+    # No pages: a cabin has at most one booking in each group. Arriving stays
+    # all include tonight, so ex_bookings_no_overlap allows one per cabin;
+    # uq_bookings_cabin_checked_in allows one guest in house.
+    stmt = (
+        select(Booking)
+        .join(Booking.cabin)
+        .where(Booking.property_id == prop.id, or_(arriving, in_house))
+        .options(selectinload(Booking.cabin), selectinload(Booking.guest))
+        .order_by(Cabin.name, Booking.id)
+    )
+    bookings = (await session.scalars(stmt)).all()
+
+    arrivals = [b for b in bookings if b.status == BookingStatus.UNCONFIRMED]
+    guests_in = [b for b in bookings if b.status == BookingStatus.CHECKED_IN]
+    return TodayBoard(
+        date=today,
+        arrivals=arrivals,
+        departures=[b for b in guests_in if b.check_out <= today],
+        staying=[b for b in guests_in if b.check_out > today],
+    )
