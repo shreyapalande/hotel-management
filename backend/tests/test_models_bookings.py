@@ -95,6 +95,26 @@ async def test_overlap_with_a_cancelled_booking_is_allowed(
     assert booking.id is not None
 
 
+async def test_overlap_with_a_checked_out_booking_is_allowed(
+    db_session: AsyncSession, cabin: Cabin, guest: Guest
+) -> None:
+    # Ann left early: the nights she didn't use can be sold again.
+    await make_booking(db_session, cabin, guest, status=BookingStatus.CHECKED_OUT)
+    booking = await make_booking(db_session, cabin, guest)
+    assert booking.id is not None
+
+
+async def test_overlap_with_a_checked_in_booking_is_rejected(
+    db_session: AsyncSession, cabin: Cabin, guest: Guest
+) -> None:
+    await make_booking(db_session, cabin, guest, status=BookingStatus.CHECKED_IN)
+
+    with pytest.raises(IntegrityError) as exc:
+        async with db_session.begin_nested():
+            await make_booking(db_session, cabin, guest)
+    assert "ex_bookings_no_overlap" in str(exc.value)
+
+
 async def test_same_dates_in_another_cabin_are_allowed(
     db_session: AsyncSession, prop: Property, cabin: Cabin, guest: Guest
 ) -> None:
@@ -116,6 +136,57 @@ async def test_reactivating_a_cancelled_booking_into_a_clash_is_rejected(
             cancelled.status = BookingStatus.UNCONFIRMED
             await db_session.flush()
     assert "ex_bookings_no_overlap" in str(exc.value)
+
+
+async def test_a_checked_out_stay_cannot_return_once_its_dates_are_booked_again(
+    db_session: AsyncSession, cabin: Cabin, guest: Guest
+) -> None:
+    # An UPDATE brings the old stay back under the rule. The new booking is
+    # unconfirmed, so only the overlap rule can refuse, not the checked-in index.
+    left = await make_booking(db_session, cabin, guest, status=BookingStatus.CHECKED_OUT)
+    await make_booking(db_session, cabin, guest)
+
+    with pytest.raises(IntegrityError) as exc:
+        async with db_session.begin_nested():
+            left.status = BookingStatus.CHECKED_IN
+            await db_session.flush()
+    assert "ex_bookings_no_overlap" in str(exc.value)
+
+
+# --- one guest per cabin (uq_bookings_cabin_checked_in) ---
+
+
+async def test_second_checked_in_booking_in_one_cabin_is_rejected(
+    db_session: AsyncSession, cabin: Cabin, guest: Guest
+) -> None:
+    # Back to back, so the overlap rule is satisfied: Ann should have left on
+    # the 10th but is still in the cabin when Bob arrives.
+    await make_booking(
+        db_session,
+        cabin,
+        guest,
+        check_in=date(2027, 3, 8),
+        check_out=date(2027, 3, 10),
+        status=BookingStatus.CHECKED_IN,
+    )
+    bob = await make_booking(
+        db_session, cabin, guest, check_in=date(2027, 3, 10), check_out=date(2027, 3, 12)
+    )
+
+    with pytest.raises(IntegrityError) as exc:
+        async with db_session.begin_nested():
+            bob.status = BookingStatus.CHECKED_IN
+            await db_session.flush()
+    assert "uq_bookings_cabin_checked_in" in str(exc.value)
+
+
+async def test_checked_in_bookings_in_two_cabins_are_allowed(
+    db_session: AsyncSession, prop: Property, cabin: Cabin, guest: Guest
+) -> None:
+    other_cabin = await make_cabin(db_session, prop, "Cabin 2")
+    await make_booking(db_session, cabin, guest, status=BookingStatus.CHECKED_IN)
+    booking = await make_booking(db_session, other_cabin, guest, status=BookingStatus.CHECKED_IN)
+    assert booking.id is not None
 
 
 # --- same hotel (composite foreign keys) ---

@@ -1,5 +1,5 @@
 from app.models.base import Base
-from app.models.booking import Booking, BookingStatus
+from app.models.booking import HOLDS_CABIN, Booking, BookingStatus
 from app.models.cabin import Cabin
 from app.models.guest import Guest
 from app.models.invitation import Invitation
@@ -11,6 +11,7 @@ from app.models.user import User
 # Import every model here so Alembic autogenerate sees its table.
 
 __all__ = [
+    "HOLDS_CABIN",
     "Base",
     "Booking",
     "BookingStatus",

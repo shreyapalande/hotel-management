@@ -6,7 +6,7 @@ Each test also checks the constraint name, so the right rule is what fired.
 """
 
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -158,6 +158,23 @@ async def test_max_nights_below_min_nights_is_rejected(db_session: AsyncSession)
     assert "ck_properties_max_nights_gte_min_nights" in str(exc.value)
 
 
+async def test_check_out_time_after_check_in_time_is_rejected(db_session: AsyncSession) -> None:
+    with pytest.raises(IntegrityError) as exc:
+        async with db_session.begin_nested():
+            db_session.add(Property(name="Bad", check_in_time=time(11), check_out_time=time(11, 1)))
+            await db_session.flush()
+    # With the quotes, so it is the whole name: a doubled prefix
+    # (ck_properties_ck_properties_...) would pass without them.
+    assert '"ck_properties_check_out_time_lte_check_in_time"' in str(exc.value)
+
+
+async def test_equal_check_in_and_check_out_times_are_allowed(db_session: AsyncSession) -> None:
+    prop = Property(name="Noon", check_in_time=time(12), check_out_time=time(12))
+    db_session.add(prop)
+    await db_session.flush()
+    assert prop.id is not None
+
+
 async def test_server_defaults_are_loaded_after_flush(db_session: AsyncSession) -> None:
     prop = Property(name="Defaults")
     db_session.add(prop)
@@ -170,6 +187,8 @@ async def test_server_defaults_are_loaded_after_flush(db_session: AsyncSession) 
     assert prop.max_guests_per_booking == 4
     assert prop.timezone == "UTC"
     assert prop.breakfast_price == Decimal("0.00")
+    assert prop.check_in_time == time(15)
+    assert prop.check_out_time == time(11)
     assert prop.created_at is not None
 
 

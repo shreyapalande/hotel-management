@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.errors import AppError
-from app.models import Booking, BookingStatus, Cabin, Property
+from app.models import HOLDS_CABIN, Booking, BookingStatus, Cabin, Property
 from app.schemas.bookings import AvailabilityParams, BookingCreate, BookingListParams
 from app.services.cabins import get_cabin_for_update
 from app.services.guests import get_guest
@@ -182,10 +182,11 @@ async def list_available_cabins(
     session: AsyncSession, property_id: int, check_in: date, check_out: date, num_guests: int
 ) -> list[Cabin]:
     """Call validate_stay first: this trusts the dates."""
-    # "some active booking of this cabin overlaps these dates"
+    # "some booking that holds this cabin overlaps these dates": the same rule
+    # as ex_bookings_no_overlap, so every cabin offered can be booked.
     taken = exists().where(
         Booking.cabin_id == Cabin.id,
-        Booking.status != BookingStatus.CANCELLED,
+        Booking.status.in_(HOLDS_CABIN),
         Booking.stay.overlaps(Range(check_in, check_out, bounds="[)")),
     )
     stmt = (
@@ -273,7 +274,7 @@ async def cancel_booking(session: AsyncSession, property_id: int, booking_id: in
             f"Only unconfirmed bookings can be cancelled; this one is {booking.status.value}"
         )
     # The dates are free again at once: the exclusion constraint and
-    # availability both skip cancelled bookings.
+    # availability only look at bookings that hold the cabin.
     booking.status = BookingStatus.CANCELLED
     await session.commit()
     return booking

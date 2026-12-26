@@ -172,7 +172,7 @@ Goal: Viewer browses cabins and guests; Front desk edits guests, not cabins; Man
 
 Goal: Front desk books a free cabin; two people booking the same cabin at once get one booking and one clear "just taken" message.
 
-- bookings: stay is generated daterange(check_in, check_out, '[)'). Exclusion constraint ex_bookings_no_overlap (cabin_id =, stay &&) WHERE status <> 'cancelled'; needs btree_gist, created by hand in the migration.
+- bookings: stay is generated daterange(check_in, check_out, '[)'). Exclusion constraint ex_bookings_no_overlap (cabin_id =, stay &&) WHERE status IN ('unconfirmed', 'checked_in') (`HOLDS_CABIN`, also used by availability); needs btree_gist, created by hand in the migration. `uq_bookings_cabin_checked_in` allows one checked-in guest per cabin.
 - Composite FKs (cabin_id, property_id) and (guest_id, property_id), NO ACTION: a cabin/guest with bookings can't be deleted, a property delete still cascades. created_by → users ON DELETE SET NULL.
 - CHECKs: check_out > check_in, num_guests >= 1, cabin_price/extras_price >= 0, total_price = cabin_price + extras_price. Prices are copied onto the booking; cabin_price is for the whole stay.
 - Relationships cabin and guest are viewonly (both FKs share property_id); set the ids directly.
