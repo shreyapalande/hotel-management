@@ -33,7 +33,7 @@ Backend (run in backend/):
 - `uv run mypy app tests scripts`: type check
 - `uv run alembic revision --autogenerate -m "create users"`: new migration (ruff runs on it automatically)
 - `uv run alembic upgrade head`: apply migrations (uses DATABASE_URL)
-- `uv run python -m scripts.seed`: demo data, local database only (refuses any other host); safe to run again. Accounts seed-owner/manager/frontdesk/viewer@example.com, password seed-password-1
+- `uv run python -m scripts.seed`: demo data, local database only (refuses any other host); safe to run again. Includes 42 bookings at Lakeside Lodge over the next 60 days (dates from today, found again by the "Demo booking NN" key in notes; 4 cancelled, one of them rebooked). Accounts seed-owner/manager/frontdesk/viewer@example.com, password seed-password-1
 
 Frontend (run in frontend/):
 
