@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 
 import type { Guest } from "../../api/types";
-import { formatDate } from "../../components/formatDate";
+import { formatTimestamp } from "../../components/formatTimestamp";
 import { SortableHeader } from "../../components/SortableHeader";
 import { usePropertyAccess } from "../properties/propertyContext";
 import type { GuestListParams } from "./schemas";
@@ -44,7 +44,7 @@ export function GuestsTable({ guests, sort, onSort, stale }: GuestsTableProps) {
             <td className="py-2">{guest.email ?? "—"}</td>
             <td className="py-2">{guest.phone ?? "—"}</td>
             <td className="py-2">{guest.nationality ?? "—"}</td>
-            <td className="py-2">{formatDate(guest.created_at)}</td>
+            <td className="py-2">{formatTimestamp(guest.created_at)}</td>
           </tr>
         ))}
       </tbody>

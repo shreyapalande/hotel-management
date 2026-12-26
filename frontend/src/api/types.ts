@@ -56,3 +56,17 @@ export type GuestPage = Schemas["Page_GuestResponse_"];
 export type GuestListQuery = NonNullable<
   paths["/api/v1/properties/{property_id}/guests"]["get"]["parameters"]["query"]
 >;
+
+// Bookings. check_in / check_out are plain "YYYY-MM-DD" strings: show them
+// with formatDate, never through new Date() in the browser's timezone.
+export type Booking = Schemas["BookingResponse"];
+export type BookingCreate = Schemas["BookingCreate"];
+export type BookingStatus = Schemas["BookingStatus"];
+export type BookingPage = Schemas["Page_BookingResponse_"];
+export type BookingListQuery = NonNullable<
+  paths["/api/v1/properties/{property_id}/bookings"]["get"]["parameters"]["query"]
+>;
+/** A free cabin with the server's finished prices: never recalculate them. */
+export type AvailabilityItem = Schemas["AvailabilityItem"];
+export type AvailabilityQuery =
+  paths["/api/v1/properties/{property_id}/availability"]["get"]["parameters"]["query"];
