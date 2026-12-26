@@ -109,7 +109,8 @@ Frontend (run in frontend/):
 
 - Week 3: properties, roles, team. Done (PR #2).
 - Week 4: cabins and guests. Done (PR #3).
-- Week 5: bookings (branch: feat/bookings). In progress.
+- Week 5: bookings. Done (PR #4).
+- Week 6: check-in, settings and launch (branch: feat/checkin). In progress.
 
 ## Data
 
