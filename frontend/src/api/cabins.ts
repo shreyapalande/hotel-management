@@ -9,6 +9,8 @@ export const cabinKeys = {
   all: (propertyId: number) => [...propertyKeys.detail(propertyId), "cabins"] as const,
   list: (propertyId: number, params: CabinListQuery) =>
     [...cabinKeys.all(propertyId), "list", params] as const,
+  detail: (propertyId: number, cabinId: number) =>
+    [...cabinKeys.all(propertyId), "detail", cabinId] as const,
 };
 
 function cabinsPath(propertyId: number) {
@@ -25,6 +27,14 @@ export function useCabins(propertyId: number, params: CabinListQuery) {
     queryKey: cabinKeys.list(propertyId, params),
     queryFn: () => apiFetch<CabinPage>(`${cabinsPath(propertyId)}${toQueryString(params)}`),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** One cabin, archived ones included (old bookings still point at them). */
+export function useCabin(propertyId: number, cabinId: number) {
+  return useQuery({
+    queryKey: cabinKeys.detail(propertyId, cabinId),
+    queryFn: () => apiFetch<Cabin>(`${cabinsPath(propertyId)}/${cabinId}`),
   });
 }
 

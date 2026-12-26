@@ -20,3 +20,28 @@ export const bookingDraftSchema = z.object({
   cabin_id: z.coerce.number().int().positive().optional().catch(undefined),
   guest_id: z.coerce.number().int().positive().optional().catch(undefined),
 });
+
+/**
+ * The Bookings page's URL state, for useListParams. date_from/date_to match
+ * every stay that touches the period (the backend's rule). Whether To comes
+ * before From is the page's check, so it can say so next to the field.
+ */
+export const bookingListSchema = z.object({
+  page: z.coerce.number().int().min(1).catch(1),
+  sort: z.enum(["check_in", "-check_in", "total", "-total"]).catch("-check_in"),
+  status: z
+    .enum(["unconfirmed", "checked_in", "checked_out", "cancelled"])
+    .optional()
+    .catch(undefined),
+  date_from: z.iso.date().optional().catch(undefined),
+  date_to: z.iso.date().optional().catch(undefined),
+  // Set by the Cabins page's "See its bookings" link; shown as a chip.
+  cabin_id: z.coerce.number().int().positive().optional().catch(undefined),
+});
+
+export type BookingListParams = z.infer<typeof bookingListSchema>;
+
+/** A guest's bookings on their page: only the page number is in the URL. */
+export const guestBookingsSchema = z.object({
+  page: z.coerce.number().int().min(1).catch(1),
+});
