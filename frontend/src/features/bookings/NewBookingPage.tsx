@@ -6,7 +6,7 @@ import type { AvailabilityQuery } from "../../api/types";
 import { formatDate, nightsBetween } from "../../components/dates";
 import { EmptyState } from "../../components/EmptyState";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
-import { currentStep, type BookingDraft, type BookingStep } from "./bookingDraft";
+import { currentStep, sameStay, type BookingDraft, type BookingStep } from "./bookingDraft";
 import { CabinStep } from "./CabinStep";
 import { ConfirmStep, type SendBack } from "./ConfirmStep";
 import { DatesStep, type DatesValues } from "./DatesStep";
@@ -50,19 +50,27 @@ function BookingWizard() {
   const step = currentStep(draft);
 
   function submitDates(values: DatesValues) {
+    // After Change, the URL has no dates: compare with the stay the form
+    // opened with. The same stay keeps the cabin (breakfast is price only);
+    // any other clears it. No prefill (a fresh start): nothing to keep.
+    const keepCabin = prefill !== undefined && sameStay(values, prefill);
     // Keep the typed values in the entry we are leaving, so Back to it
     // refills the form (its URL has no dates: that's why it's the dates step).
     void navigate(
       { pathname: location.pathname, search: location.search },
       { replace: true, state: { prefill: values } },
     );
-    setDraft(values);
+    setDraft({ ...values, cabin_id: keepCabin ? draft.cabin_id : undefined });
   }
 
-  /** A new entry without the dates and cabin; the form is refilled from state. */
+  /**
+   * A new entry without the dates (so the dates step shows), refilled from
+   * state. The cabin stays in the URL until submit shows the stay changed.
+   */
   function changeDates() {
     setDraft(
-      { check_in: undefined, check_out: undefined, cabin_id: undefined },
+      // cabin_id given explicitly: setDraft would clear it for the removed dates.
+      { check_in: undefined, check_out: undefined, cabin_id: draft.cabin_id },
       {
         state: {
           prefill: {

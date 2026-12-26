@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { currentStep, type BookingDraft } from "./bookingDraft";
+import { currentStep, sameStay, type BookingDraft } from "./bookingDraft";
 
 const COMPLETE: BookingDraft = {
   check_in: "2027-01-05",
@@ -41,5 +41,20 @@ describe("currentStep", () => {
 
   it("is guest once dates and cabin are chosen", () => {
     expect(currentStep({ ...COMPLETE, guest_id: undefined })).toBe("guest");
+  });
+});
+
+describe("sameStay", () => {
+  it("ignores breakfast, the cabin and the guest", () => {
+    const other: BookingDraft = { ...COMPLETE, has_breakfast: true, cabin_id: 1, guest_id: 1 };
+    expect(sameStay(COMPLETE, other)).toBe(true);
+  });
+
+  it.each([
+    ["check_in", { check_in: "2027-01-04" }],
+    ["check_out", { check_out: "2027-01-09" }],
+    ["num_guests", { num_guests: 3 }],
+  ])("sees a different %s", (_field, change) => {
+    expect(sameStay(COMPLETE, { ...COMPLETE, ...change })).toBe(false);
   });
 });

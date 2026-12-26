@@ -1,12 +1,6 @@
 import { useListParams } from "../../hooks/useListParams";
-import type { BookingDraft } from "./bookingDraft";
+import { STAY_FIELDS, type BookingDraft } from "./bookingDraft";
 import { bookingDraftSchema } from "./schemas";
-
-/**
- * What decides whether a cabin is free and big enough. Not has_breakfast: it
- * only changes the price, which the next availability answer brings.
- */
-const STAY_FIELDS = ["check_in", "check_out", "num_guests"] as const;
 
 /**
  * The booking draft in the URL, so refresh, Back and a shared link keep it.

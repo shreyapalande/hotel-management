@@ -8,6 +8,19 @@ export type BookingDraft = z.infer<typeof bookingDraftSchema>;
 export type BookingStep = "dates" | "cabin" | "guest" | "confirm";
 
 /**
+ * What decides whether a cabin is free and big enough. Not has_breakfast: it
+ * only changes the price, which the next availability answer brings.
+ */
+export const STAY_FIELDS = ["check_in", "check_out", "num_guests"] as const;
+
+type Stay = Pick<BookingDraft, (typeof STAY_FIELDS)[number]>;
+
+/** True if both describe the same stay, so a cabin chosen for one fits the other. */
+export function sameStay(a: Stay, b: Stay): boolean {
+  return STAY_FIELDS.every((key) => a[key] === b[key]);
+}
+
+/**
  * Which step the New booking page shows, from the URL alone: the first thing
  * still missing. A guest chosen before the cabin is kept; the page just asks
  * for the cabin first.
