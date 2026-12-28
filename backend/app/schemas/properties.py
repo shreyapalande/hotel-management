@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, time
 from decimal import Decimal
 from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -35,6 +35,20 @@ Guests = Annotated[int, Field(ge=1, le=50)]
 Price = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2)]
 
 
+def _check_local_time(value: time) -> time:
+    # Pydantic accepts "15:00Z", and reads the number 54000 as 15:00 UTC.
+    if value.tzinfo is not None:
+        raise ValueError("Use the hotel's local time, without a timezone")
+    # The form shows hours and minutes only, so it would hide these.
+    if value.second or value.microsecond:
+        raise ValueError("Use whole minutes")
+    return value
+
+
+# "15:00" or "15:00:00", in the hotel's own timezone.
+LocalTime = Annotated[time, AfterValidator(_check_local_time)]
+
+
 class PropertyCreate(BaseModel):
     name: PropertyName
     timezone: Timezone = "UTC"
@@ -42,12 +56,20 @@ class PropertyCreate(BaseModel):
 
 class PropertySettingsUpdate(BaseModel):
     """PATCH body: send only the fields to change. Whether min_nights <=
-    max_nights is checked by the service, against the merged values."""
+    max_nights and check_out_time <= check_in_time is checked by the service,
+    against the merged values."""
 
+    # A misspelled field would otherwise give 200 and change nothing.
+    model_config = ConfigDict(extra="forbid")
+
+    name: PropertyName | None = None
+    timezone: Timezone | None = None
     min_nights: Nights | None = None
     max_nights: Nights | None = None
     max_guests_per_booking: Guests | None = None
     breakfast_price: Price | None = None
+    check_in_time: LocalTime | None = None
+    check_out_time: LocalTime | None = None
 
     @field_validator("*")
     @classmethod
@@ -70,6 +92,8 @@ class PropertyResponse(BaseModel):
     max_nights: int
     max_guests_per_booking: int
     breakfast_price: Decimal  # JSON: a string such as "12.50", which is exact
+    check_in_time: time  # JSON: "15:00:00", the hotel's local time
+    check_out_time: time
     created_at: datetime
 
 

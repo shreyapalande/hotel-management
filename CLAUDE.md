@@ -48,7 +48,7 @@ Frontend (run in frontend/):
 
 - Python: snake_case, type hints everywhere, ruff + mypy clean
 - TS: no `any`; components PascalCase, hooks useX
-- Errors: {"error": {"code": "UPPER_SNAKE", "message": "..."}}
+- Errors: {"error": {"code": "UPPER_SNAKE", "message": "..."}}. Anything unexpected is a 500 INTERNAL_ERROR with no details (`unexpected_error_handler`)
 - Money: NUMERIC(10,2) / Decimal, never float. Booking prices are NUMERIC(14,2): many nights add up
 - Every query inside a property filters by property_id
 - Permissions are checked by permission name, never by role name
@@ -114,7 +114,7 @@ Frontend (run in frontend/):
 
 ## Data
 
-- properties: name, timezone (default UTC), min_nights, max_nights, max_guests_per_booking, breakfast_price Numeric(10,2)/Decimal. CHECKs on nights and price. No slug.
+- properties: name, timezone (default UTC), min_nights, max_nights, max_guests_per_booking, breakfast_price Numeric(10,2)/Decimal, check_in_time/check_out_time (default 15:00/11:00, the hotel's local time, shown but never enforced). CHECKs on nights, price and check_out_time <= check_in_time. No slug.
 - memberships: UNIQUE(user_id, property_id); partial unique index on property_id WHERE role='owner'.
 - invitations: token stored as SHA-256 hash, 7-day expiry, CHECK role <> 'owner', one open invite per (property_id, email).
 - Role column: Enum(Role, native_enum=False, create_constraint=True, values_callable=..., name="role"). Never a native PG enum. Booking status follows the same pattern (name="status").
@@ -189,3 +189,11 @@ Goal: Front desk books a free cabin; two people booking the same cabin at once g
 - New booking draft lives in the URL (`useBookingDraft`, `bookingDraftSchema`); changing dates or num_guests clears cabin_id (breakfast keeps it: price only). "Change" removes only the dates; submit compares with the prefill (`sameStay`), so an unchanged stay keeps the cabin. `currentStep(draft)` picks the step. Each step is one history entry (Back = one step back); history state, never the URL, carries the notice ("X was just booked") and the dates form's values for Back. On BOOKING_OVERLAP: drop cached availability, clear cabin_id with replace, keep the guest. Availability: `staleTime: 0, gcTime: 0`; create/cancel invalidate bookings and availability (availability with `refetchType: "none"`: refetching under Confirm drops the just-booked cabin and sends the page back).
 - Bookings page: status/date filters and a cabin chip (cabin_id, set by the Cabins page's "See its bookings" link after CABIN_HAS_BOOKINGS; the chip loads the cabin, "Cabin #id" if that fails). To before From: error next to To, no request, no list. `BookingsTable` is reused on the guest page (no Guest column, no sorting). Links in cells, not clickable rows.
 - Archive guard: `archive_cabin(..., today)` gives 409 CABIN_HAS_BOOKINGS if a booking is checked_in (whatever its dates) or unconfirmed with check_out > today. Checked only when not yet archived, so archiving twice stays a no-op.
+
+## Week 6: check-in, settings and launch (branch: feat/checkin)
+
+- Settings: PATCH /properties/{property_id}. `update_settings` locks the row (FOR NO KEY UPDATE, so new bookings don't wait) with `populate_existing`, then checks the merged values: INVALID_NIGHTS_RANGE, INVALID_CHECK_TIMES.
+- Times: whole minutes, no timezone ("15:00Z" is a 422). The API returns "15:00:00"; the frontend cuts it with `formatTime` (components/times.ts).
+- The settings form sends only fields whose value differs from what it loaded (`changedSettings`, not dirtyFields: "15" equals "15.00"). A save refreshes the property (from the response) and the property list, never `propertyKeys.detail(id)` as a prefix.
+- A page the role may not open shows `Forbidden` (components/Forbidden.tsx), and its nav link is hidden.
+- Race tests: `wait_for_blocked` (tests/locks.py) while a third session holds the row, so both requests are queued in a known order.

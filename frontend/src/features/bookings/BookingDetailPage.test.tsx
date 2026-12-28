@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Role } from "../../api/types";
-import { ANN_AT_CEDAR, BOOKINGS, renderAt } from "../../test/propertyBackend";
+import { ANN_AT_CEDAR, apiError, BOOKINGS, LODGE_PATH, renderAt } from "../../test/propertyBackend";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -26,6 +26,22 @@ describe("Booking detail", () => {
     // Loaded: the guest's name links to the guest
     expect(await screen.findByRole("link", { name: "Ann Archer" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Cancel booking" }) !== null).toBe(sees);
+  });
+
+  it("shows the hotel's check-in and check-out times", async () => {
+    renderAt(DETAIL, { role: "viewer" });
+
+    expect(await screen.findByText("Check-in from 15:00")).toBeTruthy();
+    expect(screen.getByText("Check-out by 11:00")).toBeTruthy();
+  });
+
+  it("still shows the booking when the property can't be loaded", async () => {
+    renderAt(DETAIL, {
+      routes: { [`GET ${LODGE_PATH}`]: () => apiError(500, "INTERNAL_ERROR", "Oops") },
+    });
+
+    expect(await screen.findByRole("link", { name: "Ann Archer" })).toBeTruthy();
+    expect(screen.queryByText(/Check-in from/)).toBeNull();
   });
 
   it("asks before cancelling, and backing out sends nothing", async () => {

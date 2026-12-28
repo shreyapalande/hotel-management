@@ -15,8 +15,10 @@ import type {
   Member,
   MemberRoleUpdate,
   Permission,
+  Property,
   PropertyAccess,
   PropertyListItem,
+  PropertySettingsUpdate,
   Role,
 } from "../api/types";
 import type { ReactNode } from "react";
@@ -186,6 +188,19 @@ export const BOB: Guest = {
 /** Lakeside Lodge's breakfast price, per guest per night. */
 export const BREAKFAST = "15.00";
 
+/** Lakeside Lodge's settings, times with seconds as the backend sends them. */
+export const LODGE_SETTINGS: Property = {
+  ...LODGE,
+  timezone: "Europe/London",
+  min_nights: 1,
+  max_nights: 30,
+  max_guests_per_booking: 4,
+  breakfast_price: BREAKFAST,
+  check_in_time: "15:00:00",
+  check_out_time: "11:00:00",
+  created_at: CREATED,
+};
+
 /** Ann in Cedar, 5 to 8 January 2027 (3 nights), 2 guests, breakfast: unconfirmed. */
 export const ANN_AT_CEDAR: Booking = {
   id: 1,
@@ -311,9 +326,17 @@ export function propertyRoutes(session: Session, role: Role): Record<string, Rou
     };
   }
 
-  const list: PropertyListItem[] = [{ ...LODGE, role }];
+  // Changed by PATCH, so a test sees the saved name in the list too.
+  let settings = LODGE_SETTINGS;
+  const list = (): PropertyListItem[] => [{ id: settings.id, name: settings.name, role }];
   return {
-    [`GET ${PROPERTIES}`]: guarded(null, () => json(200, list)),
+    [`GET ${PROPERTIES}`]: guarded(null, () => json(200, list())),
+    [`GET ${LODGE_PATH}`]: guarded("property.read", () => json(200, settings)),
+    [`PATCH ${LODGE_PATH}`]: guarded("property.settings", (init) => {
+      const changes = bodyOf(init) as PropertySettingsUpdate;
+      settings = { ...settings, ...changes } as Property;
+      return json(200, settings);
+    }),
     [`GET ${ACCESS}`]: guarded("property.read", () => json(200, accessFor(role))),
     [`GET ${MEMBERS}`]: guarded("property.read", () => json(200, membersFor(role))),
     [`PATCH ${MEMBERS}/:uid`]: guarded("member.change_role", (init, params) => {

@@ -50,9 +50,8 @@ async def get_property(session: SessionDep, membership: ReadMembership) -> Prope
 async def update_settings(
     body: PropertySettingsUpdate, session: SessionDep, membership: SettingsMembership
 ) -> PropertyResponse:
-    """Change booking settings. Fields left out keep their value."""
-    prop = await properties_service.get_property(session, membership.property_id)
-    prop = await properties_service.update_settings(session, prop, body)
+    """Change the settings. Fields left out keep their value."""
+    prop = await properties_service.update_settings(session, membership.property_id, body)
     return PropertyResponse.model_validate(prop)
 
 

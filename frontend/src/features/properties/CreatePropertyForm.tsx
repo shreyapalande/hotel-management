@@ -1,5 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useId } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 
@@ -7,15 +6,11 @@ import { useCreateProperty } from "../../api/properties";
 import { showSubmitError } from "../../components/formErrors";
 import { TextField } from "../../components/TextField";
 import { browserTimezone, createPropertySchema } from "./schemas";
-
-// Suggestions only: the input accepts any text, and the backend decides.
-// (Browsers' lists differ a little from the backend's, e.g. some omit "UTC".)
-const TIMEZONES = Intl.supportedValuesOf("timeZone");
+import { TimezoneField } from "./TimezoneField";
 
 export function CreatePropertyForm() {
   const create = useCreateProperty();
   const navigate = useNavigate();
-  const timezoneListId = useId();
   const {
     register,
     handleSubmit,
@@ -45,17 +40,7 @@ export function CreatePropertyForm() {
         </p>
       )}
       <TextField label="Name" error={errors.name?.message} {...register("name")} />
-      <TextField
-        label="Timezone"
-        list={timezoneListId}
-        error={errors.timezone?.message}
-        {...register("timezone")}
-      />
-      <datalist id={timezoneListId}>
-        {TIMEZONES.map((zone) => (
-          <option key={zone} value={zone} />
-        ))}
-      </datalist>
+      <TimezoneField error={errors.timezone?.message} {...register("timezone")} />
       <button
         type="submit"
         disabled={isSubmitting}

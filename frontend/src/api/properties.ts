@@ -61,6 +61,15 @@ export function useCreateProperty() {
   });
 }
 
+/**
+ * Refreshes only what settings change. Never invalidate propertyKeys.detail(id)
+ * here: every query of the hotel sits under it, so all would reload. Bookings
+ * keep their copied prices, and availability is never cached (gcTime 0).
+ *
+ * Step 7: also invalidate `today` here, because a new timezone can change the
+ * hotel's date. And don't cache the check-in preview (staleTime 0, gcTime 0,
+ * like availability): it depends on breakfast_price.
+ */
 export function useUpdatePropertySettings(id: number) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -69,6 +78,8 @@ export function useUpdatePropertySettings(id: number) {
     onSuccess: (property) => {
       // The response is the whole updated property: no refetch needed.
       queryClient.setQueryData(propertyKeys.detail(id), property);
+      // The name: the page title and the switcher read it from the list.
+      return queryClient.invalidateQueries({ queryKey: propertyKeys.list() });
     },
   });
 }

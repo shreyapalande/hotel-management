@@ -16,6 +16,7 @@ import { AcceptInvitePage } from "./features/invitations/AcceptInvitePage";
 import { PropertiesPage } from "./features/properties/PropertiesPage";
 import { PropertyLayout } from "./features/properties/PropertyLayout";
 import { TodayPage } from "./features/properties/TodayPage";
+import { SettingsPage } from "./features/settings/SettingsPage";
 import { TeamPage } from "./features/team/TeamPage";
 
 /** The routes only: main.tsx adds the browser router and providers, tests a memory router. */
@@ -35,6 +36,7 @@ function App() {
             <Route path="bookings/new" element={<NewBookingPage />} />
             <Route path="bookings/:bookingId" element={<BookingDetailPage />} />
             <Route path="members" element={<TeamPage />} />
+            <Route path="settings" element={<SettingsPage />} />
           </Route>
           {/* Behind RequireAuth: a logged-out invitee goes to /login and comes
               back here, hash (the token) included. */}

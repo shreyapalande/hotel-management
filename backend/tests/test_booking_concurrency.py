@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import Booking, BookingStatus, Property
@@ -30,6 +30,7 @@ from app.services.bookings import (
     create_booking,
 )
 from tests.factories import make_booking, make_cabin, make_guest, make_property, make_user
+from tests.locks import wait_for_blocked
 
 # The services take "today" and "now" as arguments, so fixed dates are safe here.
 TODAY = date(2027, 3, 1)
@@ -173,26 +174,6 @@ async def test_only_one_of_two_simultaneous_check_outs_wins(
         assert saved.checked_out_at == winner.checked_out_at
 
 
-async def _wait_for_blocked(
-    committing_sessions: async_sessionmaker[AsyncSession], count: int
-) -> None:
-    """Return once `count` connections are waiting for a lock."""
-    async with asyncio.timeout(10):
-        while True:
-            # A new session each time: Postgres repeats the same answer within
-            # one transaction.
-            async with committing_sessions() as session:
-                blocked = await session.scalar(
-                    text(
-                        "SELECT count(*) FROM pg_stat_activity"
-                        " WHERE datname = current_database() AND wait_event_type = 'Lock'"
-                    )
-                )
-            if blocked == count:
-                return
-            await asyncio.sleep(0.01)
-
-
 async def test_cancel_against_check_in_has_one_winner(
     committing_sessions: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -225,9 +206,9 @@ async def test_cancel_against_check_in_has_one_winner(
         async with committing_sessions() as holder:
             await holder.get_one(Booking, booking.id, with_for_update=True)
             one = asyncio.create_task(first(booking.id))
-            await _wait_for_blocked(committing_sessions, 1)
+            await wait_for_blocked(committing_sessions, 1)
             two = asyncio.create_task(second(booking.id))
-            await _wait_for_blocked(committing_sessions, 2)
+            await wait_for_blocked(committing_sessions, 2)
         # The holder is closed, so its lock is gone: both go on.
         results = await asyncio.gather(one, two, return_exceptions=True)
 

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 
 import { useBooking, useCancelBooking } from "../../api/bookings";
 import { ApiError } from "../../api/client";
+import { useProperty } from "../../api/properties";
 import type { Booking } from "../../api/types";
 import { buttonClass } from "../../components/buttonStyles";
 import { formatDate, nightsBetween } from "../../components/dates";
@@ -12,6 +13,7 @@ import { errorMessage } from "../../components/errorMessage";
 import { formatTimestamp } from "../../components/formatTimestamp";
 import { Loading } from "../../components/Loading";
 import { formatMoney } from "../../components/money";
+import { formatTime } from "../../components/times";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { StatusBadge } from "./StatusBadge";
 
@@ -29,6 +31,8 @@ export function BookingDetailPage() {
 function BookingDetail({ bookingId }: { bookingId: number }) {
   const { propertyId } = usePropertyAccess();
   const booking = useBooking(propertyId, bookingId);
+  // Only for the two times: without it the booking still shows.
+  const property = useProperty(propertyId);
 
   if (booking.isPending) {
     return <Loading label="Loading booking…" />;
@@ -71,6 +75,12 @@ function BookingDetail({ bookingId }: { bookingId: number }) {
           {formatDate(data.check_in)} – {formatDate(data.check_out)} (
           {nights === 1 ? "1 night" : `${nights} nights`})
         </Detail>
+        {property.data !== undefined && (
+          <Detail label="Times">
+            <span className="block">Check-in from {formatTime(property.data.check_in_time)}</span>
+            <span className="block">Check-out by {formatTime(property.data.check_out_time)}</span>
+          </Detail>
+        )}
         <Detail label="Guests">{data.num_guests}</Detail>
         {/* The server's prices: copied onto the booking, never recalculated here. */}
         <Detail label="Cabin price">{formatMoney(data.cabin_price)}</Detail>

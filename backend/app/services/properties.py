@@ -21,6 +21,12 @@ class InvalidNightsRangeError(AppError):
     message = "min_nights cannot be greater than max_nights"
 
 
+class InvalidCheckTimesError(AppError):
+    status_code = 422
+    code = "INVALID_CHECK_TIMES"
+    message = "Check-out can't be later than check-in"
+
+
 async def create_property(session: AsyncSession, user: User, data: PropertyCreate) -> Property:
     """Create a property and make `user` its Owner, in one transaction."""
     prop = Property(name=data.name, timezone=data.timezone)
@@ -56,14 +62,29 @@ async def get_property(session: AsyncSession, property_id: int) -> Property:
 
 
 async def update_settings(
-    session: AsyncSession, prop: Property, data: PropertySettingsUpdate
+    session: AsyncSession, property_id: int, data: PropertySettingsUpdate
 ) -> Property:
     """Apply only the fields that were sent, then check the combined values."""
+    # Locked: two Managers who each change one of a pair would both pass the
+    # checks below against the old values, and the database CHECK would then
+    # give the second one a 500. key_share: FOR NO KEY UPDATE, so new bookings,
+    # which reference this row, don't wait. populate_existing: if this session
+    # has already loaded the property, its old values must not be reused.
+    prop = await session.scalar(
+        select(Property)
+        .where(Property.id == property_id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+    if prop is None:
+        raise PropertyNotFoundError
     for field, value in data.model_dump(exclude_unset=True).items():
         setattr(prop, field, value)
     # Checked on the merged values, before commit: a clear 422 instead of a
     # 500 from the database CHECK. On error, get_session rolls back the changes.
     if prop.min_nights > prop.max_nights:
         raise InvalidNightsRangeError
+    if prop.check_out_time > prop.check_in_time:
+        raise InvalidCheckTimesError
     await session.commit()
     return prop

@@ -178,7 +178,7 @@ export interface paths {
         head?: never;
         /**
          * Update Settings
-         * @description Change booking settings. Fields left out keep their value.
+         * @description Change the settings. Fields left out keep their value.
          */
         patch: operations["update_settings_api_v1_properties__property_id__patch"];
         trace?: never;
@@ -412,6 +412,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/properties/{property_id}/bookings/{booking_id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Check In Quote
+         * @description What to charge, with and without adding breakfast.
+         */
+        get: operations["get_check_in_quote_api_v1_properties__property_id__bookings__booking_id__check_in_get"];
+        put?: never;
+        /**
+         * Check In
+         * @description 409: INVALID_STATUS, TOO_EARLY, STAY_ENDED, TOTAL_CHANGED or CABIN_OCCUPIED.
+         */
+        post: operations["check_in_api_v1_properties__property_id__bookings__booking_id__check_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/properties/{property_id}/bookings/{booking_id}/check-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Out
+         * @description Only a checked-in booking; otherwise 409 INVALID_STATUS.
+         */
+        post: operations["check_out_api_v1_properties__property_id__bookings__booking_id__check_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/properties/{property_id}/availability": {
         parameters: {
             query?: never;
@@ -424,6 +468,26 @@ export interface paths {
          * @description Free cabins for these dates and guests, each with the finished price.
          */
         get: operations["check_availability_api_v1_properties__property_id__availability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/properties/{property_id}/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Today
+         * @description Arrivals (late ones too), departures (overdue ones too) and guests staying.
+         */
+        get: operations["get_today_api_v1_properties__property_id__today_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -700,6 +764,33 @@ export interface components {
             image_url?: string | null;
         };
         /**
+         * CheckInQuote
+         * @description What to charge at check-in, so the frontend never adds up money itself.
+         *     Both breakfast fields are null when breakfast is already included.
+         */
+        CheckInQuote: {
+            /** Total */
+            total: string;
+            /** Breakfast Extra */
+            breakfast_extra: string | null;
+            /** Total With Breakfast */
+            total_with_breakfast: string | null;
+        };
+        /**
+         * CheckInRequest
+         * @description amount_paid is what staff took from the guest, not a price to set: it
+         *     must equal the server's total, or nothing happens.
+         */
+        CheckInRequest: {
+            /**
+             * Add Breakfast
+             * @default false
+             */
+            add_breakfast: boolean;
+            /** Amount Paid */
+            amount_paid: number | string;
+        };
+        /**
          * GuestCreate
          * @description The service lowercases the email, as register does.
          */
@@ -945,6 +1036,16 @@ export interface components {
             /** Breakfast Price */
             breakfast_price: string;
             /**
+             * Check In Time
+             * Format: time
+             */
+            check_in_time: string;
+            /**
+             * Check Out Time
+             * Format: time
+             */
+            check_out_time: string;
+            /**
              * Created At
              * Format: date-time
              */
@@ -953,9 +1054,14 @@ export interface components {
         /**
          * PropertySettingsUpdate
          * @description PATCH body: send only the fields to change. Whether min_nights <=
-         *     max_nights is checked by the service, against the merged values.
+         *     max_nights and check_out_time <= check_in_time is checked by the service,
+         *     against the merged values.
          */
         PropertySettingsUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Timezone */
+            timezone?: string | null;
             /** Min Nights */
             min_nights?: number | null;
             /** Max Nights */
@@ -964,6 +1070,10 @@ export interface components {
             max_guests_per_booking?: number | null;
             /** Breakfast Price */
             breakfast_price?: number | string | null;
+            /** Check In Time */
+            check_in_time?: string | null;
+            /** Check Out Time */
+            check_out_time?: string | null;
         };
         /** RegisterRequest */
         RegisterRequest: {
@@ -982,6 +1092,23 @@ export interface components {
          * @enum {string}
          */
         Role: "owner" | "manager" | "front_desk" | "viewer";
+        /**
+         * TodayResponse
+         * @description Not paged: each list holds at most one booking per cabin.
+         */
+        TodayResponse: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Arrivals */
+            arrivals: components["schemas"]["BookingResponse"][];
+            /** Departures */
+            departures: components["schemas"]["BookingResponse"][];
+            /** Staying */
+            staying: components["schemas"]["BookingResponse"][];
+        };
         /** TokenResponse */
         TokenResponse: {
             /** Access Token */
@@ -1944,6 +2071,106 @@ export interface operations {
             };
         };
     };
+    get_check_in_quote_api_v1_properties__property_id__bookings__booking_id__check_in_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: number;
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInQuote"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_in_api_v1_properties__property_id__bookings__booking_id__check_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: number;
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_out_api_v1_properties__property_id__bookings__booking_id__check_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: number;
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     check_availability_api_v1_properties__property_id__availability_get: {
         parameters: {
             query: {
@@ -1967,6 +2194,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailabilityItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_today_api_v1_properties__property_id__today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayResponse"];
                 };
             };
             /** @description Validation Error */
