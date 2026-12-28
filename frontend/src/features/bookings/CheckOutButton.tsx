@@ -7,6 +7,7 @@ import { buttonClass } from "../../components/buttonStyles";
 import { formatDate } from "../../components/dates";
 import { errorMessage } from "../../components/errorMessage";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
+import { alreadyCheckedOut } from "./alreadyCheckedOut";
 
 type CheckOutButtonProps = {
   booking: Booking;
@@ -18,13 +19,19 @@ type CheckOutButtonProps = {
    * here would go with it.
    */
   onProblem: (message: string | null) => void;
+  /**
+   * The question opened (true), or closed because it was answered (false). If
+   * a refresh drops the row in between, someone else checked the guest out,
+   * and only the parent is still there to say so.
+   */
+  onAsking: (open: boolean) => void;
 };
 
 /**
  * Asks first, because a check-out can't be undone. Shown only to members with
  * booking.checkout, and only for a guest who is checked in.
  */
-export function CheckOutButton({ booking, today, onProblem }: CheckOutButtonProps) {
+export function CheckOutButton({ booking, today, onProblem, onAsking }: CheckOutButtonProps) {
   const { propertyId } = usePropertyAccess();
   const canCheckOut = usePermission("booking.checkout");
   const checkOut = useCheckOut(propertyId);
@@ -34,8 +41,16 @@ export function CheckOutButton({ booking, today, onProblem }: CheckOutButtonProp
     return null;
   }
 
+  function ask(open: boolean) {
+    setConfirming(open);
+    onAsking(open);
+  }
+
   async function confirm() {
     onProblem(null);
+    // Before the request, not after: a minute refresh can drop this row while
+    // it runs, and my own check-out must not look like someone else's.
+    onAsking(false);
     try {
       // mutateAsync, not mutate's callbacks: those are skipped once this row is gone.
       await checkOut.mutateAsync(booking.id);
@@ -47,7 +62,7 @@ export function CheckOutButton({ booking, today, onProblem }: CheckOutButtonProp
 
   if (!confirming) {
     return (
-      <button type="button" onClick={() => setConfirming(true)} className={buttonClass}>
+      <button type="button" onClick={() => ask(true)} className={buttonClass}>
         Check out
       </button>
     );
@@ -73,7 +88,7 @@ export function CheckOutButton({ booking, today, onProblem }: CheckOutButtonProp
         <button
           type="button"
           disabled={checkOut.isPending}
-          onClick={() => setConfirming(false)}
+          onClick={() => ask(false)}
           className={buttonClass}
         >
           Keep checked in
@@ -84,10 +99,9 @@ export function CheckOutButton({ booking, today, onProblem }: CheckOutButtonProp
 }
 
 function problem(booking: Booking, error: unknown): string {
-  const who = `${booking.guest.name} in ${booking.cabin.name}`;
   // A checked-in booking can only become checked out: a colleague was first.
   if (error instanceof ApiError && error.code === "INVALID_STATUS") {
-    return `${who} has already been checked out.`;
+    return alreadyCheckedOut(booking);
   }
-  return `Couldn't check out ${who}. ${errorMessage(error)}`;
+  return `Couldn't check out ${booking.guest.name} from ${booking.cabin.name}. ${errorMessage(error)}`;
 }

@@ -181,9 +181,61 @@ describe("Check out", () => {
     await user.click(row("Leaves").getByRole("button", { name: "Confirm check-out" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "Ann Archer in Leaves has already been checked out.",
+      "Ann Archer was already checked out of Leaves.",
     );
     expect(rows("Departures (0)")).toEqual([]);
+  });
+});
+
+describe("An open Check out question", () => {
+  it("says so when the minute refresh removes its booking", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let bookings = [LEAVES, STAYS];
+    const { fetchMock } = await openToday([], {
+      routes: { [`GET ${TODAY}`]: () => json(200, todayFor(bookings, DATE)) },
+    });
+    await user.click(row("Leaves").getByRole("button", { name: "Check out" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    bookings = [STAYS]; // a colleague checks them out
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    await screen.findByRole("region", { name: "Departures (0)" });
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Ann Archer was already checked out of Leaves.",
+    );
+    expect(checkOuts(fetchMock, LEAVES.id)).toHaveLength(0);
+
+    // Asking about another guest clears it.
+    await user.click(row("Stays").getByRole("button", { name: "Check out" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("never says so about my own check-out, even if a refresh beats its answer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let bookings = [LEAVES, STAYS];
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await openToday([], {
+      routes: {
+        [`GET ${TODAY}`]: () => json(200, todayFor(bookings, DATE)),
+        [`POST ${BOOKINGS}/:bid/check-out`]: async () => {
+          bookings = [STAYS]; // saved, but the answer is slow
+          await held;
+          return json(200, { ...LEAVES, status: "checked_out" });
+        },
+      },
+    });
+    await user.click(row("Leaves").getByRole("button", { name: "Check out" }));
+    await user.click(row("Leaves").getByRole("button", { name: "Confirm check-out" }));
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await screen.findByRole("region", { name: "Departures (0)" });
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    answer();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

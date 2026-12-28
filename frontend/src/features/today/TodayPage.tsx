@@ -6,6 +6,7 @@ import type { Booking } from "../../api/types";
 import { formatDate } from "../../components/dates";
 import { ErrorState } from "../../components/ErrorState";
 import { Loading } from "../../components/Loading";
+import { alreadyCheckedOut } from "../bookings/alreadyCheckedOut";
 import { CheckOutButton } from "../bookings/CheckOutButton";
 import { usePropertyAccess } from "../properties/propertyContext";
 
@@ -14,6 +15,8 @@ export function TodayPage() {
   const { propertyId } = usePropertyAccess();
   const today = useToday(propertyId);
   const [problem, setProblem] = useState<string | null>(null);
+  // Bookings whose "Check out?" question is open.
+  const [asked, setAsked] = useState<Booking[]>([]);
 
   // Data first: a refresh that fails must not take the lists away.
   if (today.data === undefined) {
@@ -26,8 +29,27 @@ export function TodayPage() {
 
   // The server's date, in the hotel's timezone. Never new Date().
   const { date, arrivals, departures, staying } = today.data;
+  // A checked-in booking leaves these two lists only by being checked out. So
+  // if one goes while its question is open, a colleague was first.
+  const inHouse = (booking: Booking) =>
+    [...departures, ...staying].some((b) => b.id === booking.id);
+  const messages = [
+    ...(problem === null ? [] : [problem]),
+    ...asked.filter((b) => !inHouse(b)).map(alreadyCheckedOut),
+  ];
   const checkOut = (booking: Booking) => (
-    <CheckOutButton booking={booking} today={date} onProblem={setProblem} />
+    <CheckOutButton
+      booking={booking}
+      today={date}
+      onProblem={setProblem}
+      onAsking={(open) =>
+        // Also forgets the ones that are gone: their message has been read.
+        setAsked([
+          ...asked.filter((b) => b.id !== booking.id && inHouse(b)),
+          ...(open ? [booking] : []),
+        ])
+      }
+    />
   );
 
   return (
@@ -40,11 +62,11 @@ export function TodayPage() {
           </p>
         )}
       </div>
-      {problem !== null && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
-          {problem}
+      {messages.map((message) => (
+        <p key={message} role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+          {message}
         </p>
-      )}
+      ))}
       <BookingGroup
         title="Arrivals"
         empty="No arrivals today."
