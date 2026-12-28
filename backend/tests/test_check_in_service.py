@@ -304,6 +304,32 @@ async def test_a_wrong_amount_changes_nothing(
     assert saved.checked_in_at is None
 
 
+@pytest.mark.parametrize("add_breakfast", [False, True])
+async def test_breakfast_already_included_is_not_charged_again(
+    db_session: AsyncSession, world: World, add_breakfast: bool
+) -> None:
+    # Booked when breakfast was cheaper: today's price would give 30.00.
+    booking = await make_booking(db_session, world.cabin, world.ann, extras_price=Decimal("20.00"))
+    booking.has_breakfast = True
+    await db_session.commit()
+
+    await check_in(
+        db_session,
+        world.prop,
+        booking.id,
+        add_breakfast=add_breakfast,
+        amount_paid=Decimal("220.00"),
+        now=NOW,
+    )
+
+    await db_session.refresh(booking)
+    assert booking.status == CHECKED_IN
+    assert booking.has_breakfast
+    assert booking.cabin_price == PRICE
+    assert booking.extras_price == Decimal("20.00")
+    assert booking.total_price == Decimal("220.00")
+
+
 async def test_a_breakfast_price_changed_after_the_quote_is_refused(
     db_session: AsyncSession, world: World
 ) -> None:
