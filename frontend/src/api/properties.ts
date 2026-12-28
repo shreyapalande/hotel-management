@@ -19,6 +19,8 @@ export const propertyKeys = {
   list: () => [...propertyKeys.all, "list"] as const,
   detail: (id: number) => [...propertyKeys.all, id] as const,
   access: (id: number) => [...propertyKeys.detail(id), "me"] as const,
+  /** The Today page's lists (useToday in ./bookings). Here because settings refresh it too. */
+  today: (id: number) => [...propertyKeys.detail(id), "today"] as const,
 };
 
 export function propertyPath(id: number) {
@@ -66,9 +68,8 @@ export function useCreateProperty() {
  * here: every query of the hotel sits under it, so all would reload. Bookings
  * keep their copied prices, and availability is never cached (gcTime 0).
  *
- * Step 7: also invalidate `today` here, because a new timezone can change the
- * hotel's date. And don't cache the check-in preview (staleTime 0, gcTime 0,
- * like availability): it depends on breakfast_price.
+ * Step 7b: don't cache the check-in preview (staleTime 0, gcTime 0, like
+ * availability): it depends on breakfast_price.
  */
 export function useUpdatePropertySettings(id: number) {
   const queryClient = useQueryClient();
@@ -78,8 +79,12 @@ export function useUpdatePropertySettings(id: number) {
     onSuccess: (property) => {
       // The response is the whole updated property: no refetch needed.
       queryClient.setQueryData(propertyKeys.detail(id), property);
-      // The name: the page title and the switcher read it from the list.
-      return queryClient.invalidateQueries({ queryKey: propertyKeys.list() });
+      return Promise.all([
+        // The name: the page title and the switcher read it from the list.
+        queryClient.invalidateQueries({ queryKey: propertyKeys.list() }),
+        // The timezone: a new one can change the hotel's date.
+        queryClient.invalidateQueries({ queryKey: propertyKeys.today(id) }),
+      ]);
     },
   });
 }

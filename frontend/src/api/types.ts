@@ -66,6 +66,8 @@ export type BookingPage = Schemas["Page_BookingResponse_"];
 export type BookingListQuery = NonNullable<
   paths["/api/v1/properties/{property_id}/bookings"]["get"]["parameters"]["query"]
 >;
+/** The hotel's date, and who arrives, leaves and stays. Use its `date`, not the browser's. */
+export type Today = Schemas["TodayResponse"];
 /** A free cabin with the server's finished prices: never recalculate them. */
 export type AvailabilityItem = Schemas["AvailabilityItem"];
 export type AvailabilityQuery =

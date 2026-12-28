@@ -15,9 +15,9 @@ import { GuestsPage } from "./features/guests/GuestsPage";
 import { AcceptInvitePage } from "./features/invitations/AcceptInvitePage";
 import { PropertiesPage } from "./features/properties/PropertiesPage";
 import { PropertyLayout } from "./features/properties/PropertyLayout";
-import { TodayPage } from "./features/properties/TodayPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { TeamPage } from "./features/team/TeamPage";
+import { TodayPage } from "./features/today/TodayPage";
 
 /** The routes only: main.tsx adds the browser router and providers, tests a memory router. */
 function App() {

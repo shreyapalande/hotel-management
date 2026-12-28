@@ -9,6 +9,7 @@ import type {
   BookingCreate,
   BookingListQuery,
   BookingPage,
+  Today,
 } from "./types";
 
 export const bookingKeys = {
@@ -73,13 +74,27 @@ export function useAvailability(propertyId: number, query: AvailabilityQuery | n
   });
 }
 
-/** A new or cancelled booking changes both the booking lists and what is free. */
+/**
+ * Who arrives, leaves and stays today, by the hotel's date. Asks again every
+ * minute, so two people at the desk see each other's work. (Paused while the
+ * browser tab is in the background; coming back to it asks at once.)
+ */
+export function useToday(propertyId: number) {
+  return useQuery({
+    queryKey: propertyKeys.today(propertyId),
+    queryFn: () => apiFetch<Today>(`${propertyPath(propertyId)}/today`),
+    refetchInterval: 60_000,
+  });
+}
+
+/** A booking made, cancelled or checked out changes the lists, Today and what is free. */
 function useInvalidateBookings(propertyId: number) {
   const queryClient = useQueryClient();
   // Returned, so the mutation waits: the data is fresh when the page moves on.
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: bookingKeys.all(propertyId) }),
+      queryClient.invalidateQueries({ queryKey: propertyKeys.today(propertyId) }),
       // Marked stale, not refetched: the Confirm step still shows its answer,
       // which would now leave out the cabin just booked and send the page back
       // ("isn't available") instead of to the booking. Every later visit
@@ -108,5 +123,17 @@ export function useCancelBooking(propertyId: number) {
     mutationFn: (bookingId: number) =>
       apiFetch<Booking>(`${bookingsPath(propertyId)}/${bookingId}/cancel`, { method: "POST" }),
     onSuccess: invalidate,
+  });
+}
+
+/** 409 INVALID_STATUS unless the guest is checked in. Can't be undone: ask first. */
+export function useCheckOut(propertyId: number) {
+  const invalidate = useInvalidateBookings(propertyId);
+  return useMutation({
+    mutationFn: (bookingId: number) =>
+      apiFetch<Booking>(`${bookingsPath(propertyId)}/${bookingId}/check-out`, { method: "POST" }),
+    // Also after an error: a 409 means someone else changed the booking, and
+    // after a lost connection it may have worked.
+    onSettled: invalidate,
   });
 }

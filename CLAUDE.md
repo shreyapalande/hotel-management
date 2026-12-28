@@ -197,3 +197,6 @@ Goal: Front desk books a free cabin; two people booking the same cabin at once g
 - The settings form sends only fields whose value differs from what it loaded (`changedSettings`, not dirtyFields: "15" equals "15.00"). A save refreshes the property (from the response) and the property list, never `propertyKeys.detail(id)` as a prefix.
 - A page the role may not open shows `Forbidden` (components/Forbidden.tsx), and its nav link is hidden.
 - Race tests: `wait_for_blocked` (tests/locks.py) while a third session holds the row, so both requests are queued in a known order.
+- Today page (/p/:pid): dates and labels use the server's `date`, never `new Date()`. `useToday` refetches every minute; a failed refresh keeps the lists.
+- `propertyKeys.today` is refreshed by create, cancel, check-out and saving settings. `CheckOutButton` asks first and hands errors to its parent (`onProblem`), because after a 409 its row disappears.
+- The fake backend remembers booking writes; `renderAt(path, { lodge: { bookings, today } })` sets the hotel's bookings and date.
