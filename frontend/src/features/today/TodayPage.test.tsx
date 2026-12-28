@@ -113,6 +113,23 @@ describe("Today", () => {
   });
 });
 
+describe("Check in", () => {
+  it("links each arrival to its Check-in page", async () => {
+    await openToday();
+
+    const link = row("Came late").getByRole("link", { name: "Check in" });
+    expect(link.getAttribute("href")).toBe(`/p/1/checkin/${LATE.id}`);
+    expect(screen.getAllByRole("link", { name: "Check in" })).toHaveLength(2);
+  });
+
+  it("isn't offered to a viewer", async () => {
+    await openToday(ALL, { role: "viewer" });
+
+    expect(rows("Arrivals (2)")).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: "Check in" })).toBeNull();
+  });
+});
+
 describe("Check out", () => {
   it("asks first, and backing out sends nothing", async () => {
     const { fetchMock } = await openToday();

@@ -200,3 +200,7 @@ Goal: Front desk books a free cabin; two people booking the same cabin at once g
 - Today page (/p/:pid): dates and labels use the server's `date`, never `new Date()`. `useToday` refetches every minute; a failed refresh keeps the lists.
 - `propertyKeys.today` is refreshed by create, cancel, check-out and saving settings. `CheckOutButton` asks first and hands errors to its parent (`onProblem`), because after a 409 its row disappears.
 - The fake backend remembers booking writes; `renderAt(path, { lodge: { bookings, today } })` sets the hotel's bookings and date.
+- Check-in page (/p/:pid/checkin/:bookingId): after success it leaves first (`replace`). `useCheckIn` only marks bookings and Today out of date (`refetchType: "none"`), and nothing writes the booking to the cache while the page is open. The booking page shows nothing from the cache (`isFetchedAfterMount`), so it can't offer Check in again.
+- The payment tick stores the amount ticked, so any change of the total removes it. The check-in preview is never cached.
+- No answer or a 5xx during check-in: we don't know if it was saved. The booking is reloaded before another try is allowed.
+- Real moments (checked in, booked) use `formatHotelTime` with the property's timezone.

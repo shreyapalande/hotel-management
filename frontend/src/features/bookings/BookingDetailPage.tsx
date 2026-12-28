@@ -1,20 +1,23 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
-import { useBooking, useCancelBooking } from "../../api/bookings";
+import { useBooking, useCancelBooking, useToday } from "../../api/bookings";
 import { ApiError } from "../../api/client";
 import { useProperty } from "../../api/properties";
 import type { Booking } from "../../api/types";
 import { buttonClass } from "../../components/buttonStyles";
 import { formatDate, nightsBetween } from "../../components/dates";
-import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
 import { errorMessage } from "../../components/errorMessage";
-import { formatTimestamp } from "../../components/formatTimestamp";
+import { formatHotelTime } from "../../components/formatTimestamp";
 import { Loading } from "../../components/Loading";
 import { formatMoney } from "../../components/money";
 import { formatTime } from "../../components/times";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
+import { alreadyCheckedOut } from "./alreadyCheckedOut";
+import { BookingNotFound, BookingsLink } from "./BookingNotFound";
+import { CheckInLink } from "./CheckInLink";
+import { CheckOutButton } from "./CheckOutButton";
 import { StatusBadge } from "./StatusBadge";
 
 /** /p/:pid/bookings/:bookingId. Only a whole number above 0 is asked for. */
@@ -31,10 +34,12 @@ export function BookingDetailPage() {
 function BookingDetail({ bookingId }: { bookingId: number }) {
   const { propertyId } = usePropertyAccess();
   const booking = useBooking(propertyId, bookingId);
-  // Only for the two times: without it the booking still shows.
+  // Only for the times: without it the booking still shows.
   const property = useProperty(propertyId);
 
-  if (booking.isPending) {
+  // This visit's answer, not a cached one: after a check-in the cache still says
+  // "unconfirmed", and the page would offer Check in again.
+  if (booking.isPending || !booking.isFetchedAfterMount) {
     return <Loading label="Loading booking…" />;
   }
   if (booking.isError) {
@@ -49,7 +54,7 @@ function BookingDetail({ bookingId }: { bookingId: number }) {
   const nights = nightsBetween(data.check_in, data.check_out);
   return (
     <section aria-labelledby="booking-title">
-      <BackLink />
+      <BookingsLink />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <h2
           id="booking-title"
@@ -60,6 +65,7 @@ function BookingDetail({ bookingId }: { bookingId: number }) {
         </h2>
         <CancelBooking booking={data} onConflict={() => void booking.refetch()} />
       </div>
+      <DeskActions booking={data} />
 
       <dl className="grid max-w-xl grid-cols-[8rem_1fr] gap-x-4 gap-y-2 text-sm">
         <Detail label="Guest">
@@ -95,15 +101,58 @@ function BookingDetail({ bookingId }: { bookingId: number }) {
         <Detail label="Notes">
           <span className="whitespace-pre-line">{data.notes ?? "—"}</span>
         </Detail>
-        <Detail label="Booked">{formatTimestamp(data.created_at)}</Detail>
-        {data.checked_in_at !== null && (
-          <Detail label="Checked in">{formatTimestamp(data.checked_in_at)}</Detail>
-        )}
-        {data.checked_out_at !== null && (
-          <Detail label="Checked out">{formatTimestamp(data.checked_out_at)}</Detail>
+        {/* On the hotel's clock, so they wait for its timezone. */}
+        {property.data !== undefined && (
+          <>
+            <Moment label="Booked" at={data.created_at} timeZone={property.data.timezone} />
+            <Moment label="Checked in" at={data.checked_in_at} timeZone={property.data.timezone} />
+            <Moment
+              label="Checked out"
+              at={data.checked_out_at}
+              timeZone={property.data.timezone}
+            />
+          </>
         )}
       </dl>
     </section>
+  );
+}
+
+/** Check in or Check out, whichever fits the status and the hotel's date. */
+function DeskActions({ booking }: { booking: Booking }) {
+  const { propertyId } = usePropertyAccess();
+  // For the server's date: the browser's may be another day.
+  const today = useToday(propertyId);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  // Checked out while my question was open: a colleague was first.
+  const message = asking && booking.status === "checked_out" ? alreadyCheckedOut(booking) : problem;
+
+  return (
+    <div className="mb-4 flex flex-col items-start gap-2">
+      {message !== null && (
+        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+          {message}
+        </p>
+      )}
+      {today.data !== undefined && (
+        <>
+          <CheckInLink booking={booking} today={today.data.date} />
+          <CheckOutButton
+            booking={booking}
+            today={today.data.date}
+            onProblem={setProblem}
+            onAsking={setAsking}
+          />
+        </>
+      )}
+      {today.data === undefined && today.isError && (
+        <p className="text-sm text-gray-600">
+          Couldn&apos;t load the hotel&apos;s date, so check-in and check-out aren&apos;t offered.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -168,32 +217,15 @@ function CancelError({ error }: { error: unknown }) {
   );
 }
 
+function Moment({ label, at, timeZone }: { label: string; at: string | null; timeZone: string }) {
+  return at === null ? null : <Detail label={label}>{formatHotelTime(at, timeZone)}</Detail>;
+}
+
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
       <dt className="font-medium text-gray-600">{label}</dt>
       <dd className="text-gray-900">{children}</dd>
     </>
-  );
-}
-
-function BookingNotFound() {
-  return (
-    <EmptyState title="Booking not found">
-      <BackLink />
-    </EmptyState>
-  );
-}
-
-/** The plain list: Back in the browser is what returns to a filtered one. */
-function BackLink() {
-  const { propertyId } = usePropertyAccess();
-  return (
-    <Link
-      to={`/p/${propertyId}/bookings`}
-      className="mb-4 inline-block text-sm text-blue-700 hover:underline"
-    >
-      ← Bookings
-    </Link>
   );
 }

@@ -6,6 +6,8 @@ import type {
   Cabin,
   CabinCreate,
   CabinUpdate,
+  CheckInInput,
+  CheckInQuote,
   Guest,
   GuestCreate,
   GuestUpdate,
@@ -288,6 +290,25 @@ export function availabilityFor(query: URLSearchParams): AvailabilityItem[] {
     });
 }
 
+/** When the fake checks guests in and out: 20:42 in London, 3:42 PM in New York. */
+export const DESK_TIME = "2027-01-05T20:42:00Z";
+
+/** GET .../check-in as the backend prices it: breakfast for the whole stay, unless included. */
+export function quoteFor(booking: Booking, breakfastPrice: string): CheckInQuote {
+  if (booking.has_breakfast) {
+    return { total: booking.total_price, breakfast_extra: null, total_with_breakfast: null };
+  }
+  const nights = Math.round(
+    (Date.parse(booking.check_out) - Date.parse(booking.check_in)) / 86_400_000,
+  );
+  const extra = cents(breakfastPrice) * nights * booking.num_guests;
+  return {
+    total: booking.total_price,
+    breakfast_extra: money(extra),
+    total_with_breakfast: money(cents(booking.total_price) + extra),
+  };
+}
+
 /** `count` cabins named Cabin 1, Cabin 2..., for lists longer than a page. */
 export function manyCabins(count: number): Cabin[] {
   return Array.from({ length: count }, (_, i) => ({ ...BIRCH, id: i + 1, name: `Cabin ${i + 1}` }));
@@ -339,13 +360,19 @@ export function propertyRoutes(
 ): Record<string, Route> {
   let bookings = [...initial];
   /** Moves a booking from one status to another; any other status is a 409. */
-  function move(id: string, from: BookingStatus, to: BookingStatus, action: string): Response {
+  function move(
+    id: string,
+    from: BookingStatus,
+    to: BookingStatus,
+    action: string,
+    more: Partial<Booking> = {},
+  ): Response {
     const booking = bookings.find((b) => String(b.id) === id);
     if (booking === undefined) return bookingNotFound();
     if (booking.status !== from) {
       return apiError(409, "INVALID_STATUS", `${action}; this one is ${booking.status}`);
     }
-    const moved: Booking = { ...booking, status: to };
+    const moved: Booking = { ...booking, ...more, status: to };
     bookings = bookings.map((b) => (b.id === moved.id ? moved : b));
     return json(200, moved);
   }
@@ -482,8 +509,42 @@ export function propertyRoutes(
       move(params.bid, "unconfirmed", "cancelled", "Only unconfirmed bookings can be cancelled"),
     ),
     [`POST ${BOOKINGS}/:bid/check-out`]: guarded("booking.checkout", (_init, params) =>
-      move(params.bid, "checked_in", "checked_out", "Only checked-in bookings can be checked out"),
+      move(params.bid, "checked_in", "checked_out", "Only checked-in bookings can be checked out", {
+        checked_out_at: DESK_TIME,
+      }),
     ),
+    [`GET ${BOOKINGS}/:bid/check-in`]: guarded("booking.checkin", (_init, params) => {
+      const booking = bookings.find((b) => String(b.id) === params.bid);
+      if (booking === undefined) return bookingNotFound();
+      return json(200, quoteFor(booking, settings.breakfast_price));
+    }),
+    [`POST ${BOOKINGS}/:bid/check-in`]: guarded("booking.checkin", (init, params) => {
+      const booking = bookings.find((b) => String(b.id) === params.bid);
+      if (booking === undefined) return bookingNotFound();
+      const input = bodyOf(init) as CheckInInput;
+      const quote = quoteFor(booking, settings.breakfast_price);
+      const extra = input.add_breakfast ? quote.breakfast_extra : null;
+      const total = (extra === null ? null : quote.total_with_breakfast) ?? quote.total;
+      if (booking.status === "unconfirmed") {
+        if (today < booking.check_in) return apiError(409, "TOO_EARLY", "Too early");
+        if (today >= booking.check_out) return apiError(409, "STAY_ENDED", "Ended");
+        if (cents(String(input.amount_paid)) !== cents(total)) {
+          return apiError(409, "TOTAL_CHANGED", "The amount paid doesn't match the total");
+        }
+        if (bookings.some((b) => b.cabin.id === booking.cabin.id && b.status === "checked_in")) {
+          return apiError(409, "CABIN_OCCUPIED", "The cabin still has a guest checked in");
+        }
+      }
+      return move(params.bid, "unconfirmed", "checked_in", "Only unconfirmed can be checked in", {
+        is_paid: true,
+        checked_in_at: DESK_TIME,
+        total_price: total,
+        ...(extra !== null && {
+          has_breakfast: true,
+          extras_price: money(cents(booking.extras_price) + cents(extra)),
+        }),
+      });
+    }),
     [`POST ${PREVIEW}`]: guarded(null, () => json(200, ADA_PREVIEW)),
     [`POST ${ACCEPT}`]: guarded(null, () => json(200, { property_id: LODGE.id, role: "viewer" })),
   };
@@ -521,6 +582,7 @@ export function renderAt(
     loggedIn = true,
     extra,
     lodge,
+    browserRouter = false,
   }: {
     role?: Role;
     routes?: Record<string, Route>;
@@ -529,6 +591,8 @@ export function renderAt(
     extra?: ReactNode;
     /** The hotel's bookings and date, when the defaults don't fit. */
     lodge?: Lodge;
+    /** The router main.tsx uses, on the test's window.history, instead of a memory router. */
+    browserRouter?: boolean;
   } = {},
 ) {
   setAccessToken(null);
@@ -538,6 +602,6 @@ export function renderAt(
     ...propertyRoutes(session, role, lodge),
     ...routes,
   });
-  const queryClient = renderApp(path, extra);
+  const queryClient = renderApp(path, extra, browserRouter);
   return { fetchMock, queryClient, session };
 }

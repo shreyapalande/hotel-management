@@ -7,6 +7,7 @@ import { formatDate } from "../../components/dates";
 import { ErrorState } from "../../components/ErrorState";
 import { Loading } from "../../components/Loading";
 import { alreadyCheckedOut } from "../bookings/alreadyCheckedOut";
+import { CheckInLink } from "../bookings/CheckInLink";
 import { CheckOutButton } from "../bookings/CheckOutButton";
 import { usePropertyAccess } from "../properties/propertyContext";
 
@@ -72,6 +73,7 @@ export function TodayPage() {
         empty="No arrivals today."
         bookings={arrivals}
         label={(b) => (b.check_in < date ? "Late" : null)}
+        action={(b) => <CheckInLink booking={b} today={date} />}
       />
       <BookingGroup
         title="Departures"

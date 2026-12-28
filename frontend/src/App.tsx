@@ -10,6 +10,7 @@ import { BookingDetailPage } from "./features/bookings/BookingDetailPage";
 import { BookingsPage } from "./features/bookings/BookingsPage";
 import { NewBookingPage } from "./features/bookings/NewBookingPage";
 import { CabinsPage } from "./features/cabins/CabinsPage";
+import { CheckInPage } from "./features/checkin/CheckInPage";
 import { GuestDetailPage } from "./features/guests/GuestDetailPage";
 import { GuestsPage } from "./features/guests/GuestsPage";
 import { AcceptInvitePage } from "./features/invitations/AcceptInvitePage";
@@ -35,6 +36,7 @@ function App() {
             <Route path="bookings" element={<BookingsPage />} />
             <Route path="bookings/new" element={<NewBookingPage />} />
             <Route path="bookings/:bookingId" element={<BookingDetailPage />} />
+            <Route path="checkin/:bookingId" element={<CheckInPage />} />
             <Route path="members" element={<TeamPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>

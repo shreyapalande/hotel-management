@@ -66,6 +66,9 @@ export type BookingPage = Schemas["Page_BookingResponse_"];
 export type BookingListQuery = NonNullable<
   paths["/api/v1/properties/{property_id}/bookings"]["get"]["parameters"]["query"]
 >;
+/** What to charge at check-in, with and without adding breakfast. */
+export type CheckInQuote = Schemas["CheckInQuote"];
+export type CheckInInput = Schemas["CheckInRequest"];
 /** The hotel's date, and who arrives, leaves and stays. Use its `date`, not the browser's. */
 export type Today = Schemas["TodayResponse"];
 /** A free cabin with the server's finished prices: never recalculate them. */

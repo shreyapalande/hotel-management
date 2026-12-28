@@ -67,9 +67,7 @@ export function useCreateProperty() {
  * Refreshes only what settings change. Never invalidate propertyKeys.detail(id)
  * here: every query of the hotel sits under it, so all would reload. Bookings
  * keep their copied prices, and availability is never cached (gcTime 0).
- *
- * Step 7b: don't cache the check-in preview (staleTime 0, gcTime 0, like
- * availability): it depends on breakfast_price.
+ * The check-in preview depends on breakfast_price, so it is never cached either.
  */
 export function useUpdatePropertySettings(id: number) {
   const queryClient = useQueryClient();
