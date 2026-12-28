@@ -345,7 +345,8 @@ async def check_in(
         raise BookingNotFoundError
     await get_cabin_for_update(session, prop.id, cabin_id)
 
-    # Two check-ins at once: the second waits here, then reads "checked_in".
+    # Two check-ins at once: the second waits at the cabin lock above. This lock
+    # is against cancel_booking and check_out, which lock only the booking.
     booking = await session.scalar(
         select(Booking)
         .where(Booking.property_id == prop.id, Booking.id == booking_id)
