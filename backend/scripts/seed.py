@@ -1,23 +1,29 @@
-"""Seed a LOCAL database with demo accounts, two properties, cabins, guests,
-and about 40 bookings at the main property over the next 60 days.
+"""Seed a LOCAL database with demo accounts and two hotels. Lakeside Lodge gets
+cabins, guests, 90 days of past stays, a busy today and 60 days of bookings.
 
-Run from backend/:  uv run python -m scripts.seed
+Run from backend/:  uv run python -m scripts.seed [--reset]
 
 Refuses any database that isn't on this machine: the demo password below is
 in a public repo, so seeding the live database would let anyone log in.
 Safe to run again: rows that already exist are skipped (bookings by the key
-in their notes, since their dates count from today). The data is the same on
-every run (random.Random(42), name lists below); only the dates move.
+in their notes), and a run that stopped halfway is finished.
+
+--reset first deletes EVERY booking of the two hotels, also those made by
+hand, and puts their limits and breakfast price back. Use it on a new day:
+today's arrivals are old tomorrow.
+
+What to create is in app/services/demo_plan.py; this file only saves it.
 """
 
+import argparse
 import asyncio
-import random
 from collections import Counter
-from dataclasses import dataclass
-from datetime import timedelta
-from decimal import Decimal
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,10 +33,19 @@ from app.core.permissions import Role
 from app.db import make_engine, make_sessionmaker
 from app.models import Booking, BookingStatus, Cabin, Guest, Membership, Property, User
 from app.schemas.bookings import BookingCreate
-from app.schemas.cabins import CabinCreate
 from app.schemas.guests import GuestCreate
-from app.schemas.properties import PropertyCreate
+from app.schemas.properties import PropertyCreate, PropertySettingsUpdate
 from app.services import auth, bookings, cabins, guests, invitations, properties
+from app.services.demo_plan import (
+    BREAKFAST_PRICE,
+    MAX_GUESTS,
+    MAX_NIGHTS,
+    MIN_NIGHTS,
+    DemoPlan,
+    PlannedBooking,
+    PlannedCabin,
+    build_plan,
+)
 
 # --- the guard ---
 
@@ -51,7 +66,7 @@ def require_local_database(url: str) -> None:
         raise SystemExit("Refusing to seed: the database host is not local.")
 
 
-# --- the data, all generated before any lookup, so it never depends on what exists ---
+# --- accounts and hotels ---
 
 PASSWORD = "seed-password-1"  # fine only because the guard keeps this local
 
@@ -64,149 +79,23 @@ ACCOUNTS = {
 
 MAIN_PROPERTY = "Lakeside Lodge"
 SECOND_PROPERTY = "Pine Ridge"
-MAIN_CABINS = [
-    "Birch", "Cedar", "Elm", "Fir", "Hazel", "Juniper",
-    "Larch", "Maple", "Oak", "Pine", "Rowan", "Willow",
-]  # fmt: skip
-SECOND_CABINS = ["Alder", "Aspen", "Spruce"]
-FIRST_NAMES = [
-    "Ann", "Ben", "Chloe", "Dev", "Elena", "Farid", "Grace", "Hiro",
-    "Ines", "Jonas", "Kofi", "Lena", "Mateo", "Noor", "Oscar",
-]  # fmt: skip
-LAST_NAMES = [
-    "Lee", "Stone", "Okafor", "Silva", "Novak", "Haddad", "Kim", "Moreau", "Rossi", "Berg",
-]  # fmt: skip
-NATIONALITIES = ["British", "German", "Indian", "Japanese", "Brazilian", "Nigerian", "French"]
+
+# The planned bookings only fit these.
+SETTINGS = PropertySettingsUpdate(
+    min_nights=MIN_NIGHTS,
+    max_nights=MAX_NIGHTS,
+    max_guests_per_booking=MAX_GUESTS,
+    breakfast_price=BREAKFAST_PRICE,
+)
 
 
-@dataclass(frozen=True)
-class CabinSeed:
-    data: CabinCreate
-    archived: bool
-
-
-@dataclass(frozen=True)
-class BookingSeed:
-    """Dates as offsets from today: fixed dates would soon be in the past."""
-
-    key: str  # saved as the booking's notes: how a later run finds it
-    cabin: str  # a cabin name from MAIN_CABINS
-    guest: int  # an index into SeedData.main_guests
-    start: int  # check-in = today + start days
-    nights: int
-    num_guests: int
-    has_breakfast: bool
-    cancelled: bool
-
-
-@dataclass(frozen=True)
-class SeedData:
-    main_cabins: list[CabinSeed]
-    second_cabins: list[CabinSeed]
-    main_guests: list[GuestCreate]
-    second_guests: list[GuestCreate]
-    main_bookings: list[BookingSeed]
-
-
-HORIZON = 60  # days ahead
-MAX_GUESTS = 4  # the property's default max_guests_per_booking
-STAYS_PER_CABIN = 4
-CANCELLED = 4
-GAPS = [0, 0, 2, 5, 9, 14]  # days between stays; 0 = back to back
-
-
-def _cabin(rng: random.Random, name: str, discounted: bool, archived: bool) -> CabinSeed:
-    price = Decimal(rng.randrange(80, 401, 5))
-    share = rng.uniform(0.10, 0.30)  # drawn for every cabin, so the sequence is fixed
-    discount = Decimal(round(price * Decimal(str(share)))) if discounted else Decimal(0)
-    data = CabinCreate(
-        name=name, max_capacity=rng.randint(2, 8), regular_price=price, discount=discount
-    )
-    return CabinSeed(data=data, archived=archived)
-
-
-def _guest(rng: random.Random, first: str, last: str, with_email: bool) -> GuestCreate:
-    phone = f"+1 555 {rng.randint(1000, 9999)}"
-    has_phone = rng.random() < 0.6
-    nationality = rng.choice(NATIONALITIES)
-    has_nationality = rng.random() < 0.5
-    return GuestCreate(
-        full_name=f"{first} {last}",
-        email=f"{first}.{last}@example.com".lower() if with_email else None,
-        phone=phone if has_phone else None,
-        nationality=nationality if has_nationality else None,
-    )
-
-
-def generate() -> SeedData:
-    rng = random.Random(42)
-
-    # 12 cabins: 4 discounted, 2 archived, one of them also discounted.
-    discounted = set(rng.sample(range(len(MAIN_CABINS)), 4))
-    plain = [i for i in range(len(MAIN_CABINS)) if i not in discounted]
-    archived = {min(discounted), rng.choice(plain)}
-    main_cabins = [
-        _cabin(rng, name, i in discounted, i in archived) for i, name in enumerate(MAIN_CABINS)
-    ]
-    second_cabins = [_cabin(rng, name, False, False) for name in SECOND_CABINS]
-
-    # 50 unique names: 45 for the main property, 5 for the second.
-    pairs = rng.sample([(f, la) for f in FIRST_NAMES for la in LAST_NAMES], 50)
-    # Every 6th guest has no email: 7 of the 45.
-    main_guests = [_guest(rng, f, la, i % 6 != 5) for i, (f, la) in enumerate(pairs[:45])]
-    second_guests = [_guest(rng, f, la, True) for f, la in pairs[45:]]
-    # The same email at both properties is allowed; show it in the data.
-    shared = main_guests[0]
-    second_guests[0] = second_guests[0].model_copy(update={"email": shared.email})
-
-    # Drawn last, so the cabins and guests above stay what they always were.
-    main_bookings = _plan_bookings(rng, main_cabins, len(main_guests))
-    return SeedData(main_cabins, second_cabins, main_guests, second_guests, main_bookings)
-
-
-def _plan_bookings(
-    rng: random.Random, cabin_seeds: list[CabinSeed], guest_count: int
-) -> list[BookingSeed]:
-    """About 40 stays on the active cabins over the next HORIZON days. Stays
-    in one cabin never overlap; the first cabin is full for the first week.
-    List order is creation order."""
-    active = [c.data for c in cabin_seeds if not c.archived]
-    # (cabin, start, nights, capacity)
-    stays: list[tuple[str, int, int, int]] = []
-    for i, cabin in enumerate(active):
-        if i == 0:
-            # Full for a week, from today: three back-to-back stays, 3 + 2 + 2.
-            week = [(0, 3), (3, 2), (5, 2)]
-            stays += [(cabin.name, start, n, cabin.max_capacity) for start, n in week]
-            day, count = 7 + rng.choice(GAPS), len(week)
-        else:
-            day, count = rng.randint(0, 15), 0
-        while count < STAYS_PER_CABIN + (1 if i == 0 else 0):
-            nights = rng.randint(1, 5)
-            if day + nights > HORIZON:
-                break
-            stays.append((cabin.name, day, nights, cabin.max_capacity))
-            count += 1
-            day += nights + rng.choice(GAPS)
-
-    # Cancelled ones: never in the full week, so that week stays full.
-    week_cabin = active[0].name
-    cancelled = set(rng.sample([i for i, s in enumerate(stays) if s[0] != week_cabin], CANCELLED))
-    rebooked = min(cancelled)
-
-    plans: list[tuple[str, int, int, int, int, bool, bool]] = []
-    for i, (cabin_name, start, nights, capacity) in enumerate(stays):
-        guest = rng.randrange(guest_count)
-        num_guests = rng.randint(1, min(MAX_GUESTS, capacity))
-        has_breakfast = rng.random() < 0.4
-        plans.append((cabin_name, guest, start, nights, num_guests, has_breakfast, i in cancelled))
-        if i == rebooked:
-            # The same cabin and dates for another guest, right after it: the
-            # cancelled booking is created and cancelled before this one.
-            other_guest = (guest + 1) % guest_count
-            plans.append((cabin_name, other_guest, start, nights, 1, False, False))
-
-    return [BookingSeed(f"Demo booking {n:02d}", *plan) for n, plan in enumerate(plans, start=1)]
+@dataclass
+class SeedResult:
+    hotel_id: int
+    arrivals: int
+    departures: int
+    staying: int
+    counts: Counter[str] = field(default_factory=Counter)
 
 
 # --- get or create, one row at a time ---
@@ -229,7 +118,8 @@ async def _property(
             counts["properties skipped"] += 1
             return prop
     counts["properties created"] += 1
-    return await properties.create_property(session, owner, PropertyCreate(name=name))
+    prop = await properties.create_property(session, owner, PropertyCreate(name=name))
+    return await properties.update_settings(session, prop.id, SETTINGS)
 
 
 async def _member(
@@ -254,7 +144,7 @@ async def _member(
 
 
 async def _cabins(
-    session: AsyncSession, prop: Property, seeds: list[CabinSeed], counts: Counter[str]
+    session: AsyncSession, prop: Property, seeds: list[PlannedCabin], counts: Counter[str]
 ) -> dict[str, int]:
     """Returns the cabin ids by name."""
     ids: dict[str, int] = {}
@@ -304,36 +194,41 @@ async def _guests(
     return ids
 
 
+def _at(day: date, hour: int, prop: Property) -> datetime:
+    return datetime.combine(day, time(hour, 30), ZoneInfo(prop.timezone))
+
+
 async def _bookings(
     session: AsyncSession,
     prop: Property,
     booker_id: int,
     cabin_ids: dict[str, int],
     guest_ids: list[int],
-    seeds: list[BookingSeed],
+    planned: list[PlannedBooking],
     counts: Counter[str],
 ) -> None:
-    """Through create_booking and cancel_booking, so every rule applies.
+    """Replays each booking through the real services, with the `today` and
+    `now` of the day it happened, so every rule applies to the past too.
     Takes plain ids: the rollback after a clash expires every loaded object."""
-    today = today_in(prop.timezone)
-    for seed in seeds:
+    for plan in planned:
         # By key, not by dates: a run on another day plans other dates.
         booking = await session.scalar(
-            select(Booking).where(Booking.property_id == prop.id, Booking.notes == seed.key)
+            select(Booking).where(Booking.property_id == prop.id, Booking.notes == plan.key)
         )
         if booking is None:
-            check_in = today + timedelta(days=seed.start)
             data = BookingCreate(
-                cabin_id=cabin_ids[seed.cabin],
-                guest_id=guest_ids[seed.guest],
-                check_in=check_in,
-                check_out=check_in + timedelta(days=seed.nights),
-                num_guests=seed.num_guests,
-                has_breakfast=seed.has_breakfast,
-                notes=seed.key,
+                cabin_id=cabin_ids[plan.cabin],
+                guest_id=guest_ids[plan.guest],
+                check_in=plan.check_in,
+                check_out=plan.check_out,
+                num_guests=plan.num_guests,
+                has_breakfast=plan.has_breakfast,
+                notes=plan.key,
             )
             try:
-                booking = await bookings.create_booking(session, prop, booker_id, data, today)
+                booking = await bookings.create_booking(
+                    session, prop, booker_id, data, plan.booked_on
+                )
             except bookings.BookingOverlapError:
                 # A booking someone made by hand already holds these dates.
                 # Anything else is a real error and stops the script.
@@ -344,16 +239,119 @@ async def _bookings(
             counts["bookings created"] += 1
         else:
             counts["bookings skipped"] += 1
-        # Even for an existing booking: an earlier run may have stopped between
-        # creating and cancelling it.
-        if seed.cancelled and booking.status == BookingStatus.UNCONFIRMED:
-            await bookings.cancel_booking(session, prop.id, booking.id)
-            counts["bookings cancelled"] += 1
+        await _replay(session, prop, booking, plan, counts)
 
 
-async def seed(session: AsyncSession) -> Counter[str]:
-    data = generate()
+async def _replay(
+    session: AsyncSession,
+    prop: Property,
+    booking: Booking,
+    plan: PlannedBooking,
+    counts: Counter[str],
+) -> None:
+    """Moves a booking forward to its planned status. Also for an existing one:
+    an earlier run may have stopped halfway. Never back, so what someone did in
+    the app stays. Dates come from the booking: it may be from an earlier day."""
+    # The database stamps the real time, and no service can change that: a
+    # past stay would say it was booked after it ended.
+    booked_at = _at(booking.check_in + (plan.booked_on - plan.check_in), 12, prop)
+    if booking.created_at > booked_at and plan.booked_on < plan.check_in:
+        booking.created_at = booked_at
+        await session.commit()
+
+    if plan.status == BookingStatus.CANCELLED and booking.status == BookingStatus.UNCONFIRMED:
+        await bookings.cancel_booking(session, prop.id, booking.id)
+        counts["bookings cancelled"] += 1
+    if plan.checked_in_on is not None and booking.status == BookingStatus.UNCONFIRMED:
+        try:
+            await bookings.check_in(
+                session,
+                prop,
+                booking.id,
+                add_breakfast=False,
+                amount_paid=booking.total_price,
+                now=_at(booking.check_in, 15, prop),
+            )
+        except bookings.CabinOccupiedError:
+            # Someone was checked in there by hand: they stay, this one waits.
+            await session.rollback()
+            await session.refresh(prop)  # expired by the rollback
+            counts["check-ins skipped (cabin occupied)"] += 1
+            return
+        counts["guests checked in"] += 1
+    if plan.checked_out_on is not None and booking.status == BookingStatus.CHECKED_IN:
+        left = booking.check_in + (plan.checked_out_on - plan.check_in)
+        await bookings.check_out(session, prop, booking.id, now=_at(left, 10, prop))
+        counts["guests checked out"] += 1
+
+
+# --- which hotels, and --reset ---
+
+
+async def _seeded_hotels(session: AsyncSession) -> list[Property]:
+    """The seed owner's hotels with the seed's names. Another account's hotel
+    with the same name is never one of them. Stops if one seems renamed:
+    going on would create a second one next to it."""
+    email, _ = ACCOUNTS[Role.OWNER]
+    owned = (
+        await session.scalars(
+            select(Property)
+            .join(Membership, Membership.property_id == Property.id)
+            .join(User, User.id == Membership.user_id)
+            .where(User.email == auth.normalize_email(email), Membership.role == Role.OWNER)
+            .order_by(Property.id)
+        )
+    ).all()
+    names = [p.name for p in owned]
+    others = [p for p in owned if p.name not in (MAIN_PROPERTY, SECOND_PROPERTY)]
+    for name in (MAIN_PROPERTY, SECOND_PROPERTY):
+        if names.count(name) > 1:
+            raise SystemExit(f"Stopped, nothing changed: {email} owns two hotels called {name!r}.")
+        if name not in names and others:
+            found = ", ".join(f"{p.name!r} (id {p.id})" for p in others)
+            raise SystemExit(
+                f"Stopped, nothing changed: {email} has no hotel called {name!r}, but owns"
+                f" {found}. If you renamed it, change the name back and run this again."
+            )
+    return [p for p in owned if p not in others]
+
+
+async def _check_cabins(session: AsyncSession, hotels: list[Property], plan: DemoPlan) -> None:
+    """Before --reset deletes anything: would the planned bookings still fit?"""
+    main_id = next((p.id for p in hotels if p.name == MAIN_PROPERTY), None)
+    needed = {c.data.name.lower(): c.data for c in plan.main_cabins if not c.archived}
+    existing = await session.scalars(
+        select(Cabin).where(Cabin.property_id == main_id, func.lower(Cabin.name).in_(needed))
+    )
+    for cabin in existing:
+        capacity = min(MAX_GUESTS, needed[cabin.name.lower()].max_capacity)
+        if cabin.archived_at is not None or cabin.max_capacity < capacity:
+            raise SystemExit(
+                f"Stopped, nothing changed: the cabin {cabin.name!r} must be active and sleep"
+                f" at least {capacity}. Change it in the app and run this again."
+            )
+
+
+async def _reset(session: AsyncSession, hotels: list[Property], counts: Counter[str]) -> None:
+    for hotel in hotels:
+        # Only this hotel's rows, by its id.
+        deleted = (
+            await session.scalars(
+                delete(Booking).where(Booking.property_id == hotel.id).returning(Booking.id)
+            )
+        ).all()
+        counts[f"bookings DELETED at {hotel.name} (id {hotel.id})"] = len(deleted)
+        await properties.update_settings(session, hotel.id, SETTINGS)  # commits both
+
+
+async def seed(session: AsyncSession, *, reset: bool = False) -> SeedResult:
     counts: Counter[str] = Counter()
+    hotels = await _seeded_hotels(session)
+    main_hotel = next((p for p in hotels if p.name == MAIN_PROPERTY), None)
+    plan = build_plan(today_in(main_hotel.timezone if main_hotel else "UTC"))
+    if reset:
+        await _check_cabins(session, hotels, plan)
+        await _reset(session, hotels, counts)
 
     users = {
         role: await _user(session, email, name, counts) for role, (email, name) in ACCOUNTS.items()
@@ -364,20 +362,32 @@ async def seed(session: AsyncSession) -> Counter[str]:
     for role in (Role.MANAGER, Role.FRONT_DESK, Role.VIEWER):
         await _member(session, main, owner, users[role], role, counts)
 
-    main_cabin_ids = await _cabins(session, main, data.main_cabins, counts)
-    await _cabins(session, second, data.second_cabins, counts)
-    main_guest_ids = await _guests(session, main, data.main_guests, counts)
-    await _guests(session, second, data.second_guests, counts)
+    main_cabin_ids = await _cabins(session, main, plan.main_cabins, counts)
+    await _cabins(session, second, plan.second_cabins, counts)
+    main_guest_ids = await _guests(session, main, plan.main_guests, counts)
+    await _guests(session, second, plan.second_guests, counts)
     # Last: its rollback after a clash expires the objects loaded above.
     # Booked by the Front desk account, as at a real hotel.
     booker_id = users[Role.FRONT_DESK].id
     await _bookings(
-        session, main, booker_id, main_cabin_ids, main_guest_ids, data.main_bookings, counts
+        session, main, booker_id, main_cabin_ids, main_guest_ids, plan.main_bookings, counts
     )
-    return counts
+    # Asked from the app, not counted from the plan: this is what the page shows.
+    board = await bookings.list_today(session, main, today_in(main.timezone))
+    return SeedResult(
+        main.id, len(board.arrivals), len(board.departures), len(board.staying), counts
+    )
 
 
-async def main() -> None:
+async def main(args: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="python -m scripts.seed", description="Local demo data.")
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="first delete EVERY booking of the two seeded hotels, also those made by hand",
+    )
+    options = parser.parse_args(args)
+
     settings = get_settings()
     # Before the engine exists, so nothing can connect to a remote database.
     require_local_database(str(settings.database_url))
@@ -385,12 +395,17 @@ async def main() -> None:
     engine = make_engine(str(settings.database_url))
     try:
         async with make_sessionmaker(engine)() as session:
-            counts = await seed(session)
+            result = await seed(session, reset=options.reset)
     finally:
         await engine.dispose()
 
-    for key in sorted(counts):
-        print(f"{key}: {counts[key]}")
+    for key in sorted(result.counts):
+        print(f"{key}: {result.counts[key]}")
+    print(f"\n{MAIN_PROPERTY}: hotel id {result.hotel_id}, open /p/{result.hotel_id}")
+    print(
+        f"Today: {result.arrivals} arrivals, {result.departures} departures,"
+        f" {result.staying} staying"
+    )
     print(f"\nLog in as any of: {', '.join(email for email, _ in ACCOUNTS.values())}")
     print(f"Password: {PASSWORD}")
 

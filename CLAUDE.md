@@ -33,7 +33,7 @@ Backend (run in backend/):
 - `uv run mypy app tests scripts`: type check
 - `uv run alembic revision --autogenerate -m "create users"`: new migration (ruff runs on it automatically)
 - `uv run alembic upgrade head`: apply migrations (uses DATABASE_URL)
-- `uv run python -m scripts.seed`: demo data, local database only (refuses any other host); safe to run again. Includes 42 bookings at Lakeside Lodge over the next 60 days (dates from today, found again by the "Demo booking NN" key in notes; 4 cancelled, one of them rebooked). Accounts seed-owner/manager/frontdesk/viewer@example.com, password seed-password-1
+- `uv run python -m scripts.seed`: demo data, local database only (refuses any other host). Lakeside Lodge gets 90 days of past stays, a Today page with 3 arrivals (one into an occupied cabin), 2 departures and 4 staying, and 60 days of bookings. Safe to run again: adds only what is missing (bookings by the "Demo booking NNN" key in notes), never undoes what was done in the app. `--reset` deletes EVERY booking of the seed owner's two hotels, also hand-made ones, puts their limits and breakfast price back and rebuilds: use it on a new day. Accounts seed-owner/manager/frontdesk/viewer@example.com, password seed-password-1
 
 Frontend (run in frontend/):
 
@@ -204,3 +204,4 @@ Goal: Front desk books a free cabin; two people booking the same cabin at once g
 - The payment tick stores the amount ticked, so any change of the total removes it. The check-in preview is never cached.
 - No answer or a 5xx during check-in: we don't know if it was saved. The booking is reloaded before another try is allowed.
 - Real moments (checked in, booked) use `formatHotelTime` with the property's timezone.
+- Demo data: `build_plan(today)` (app/services/demo_plan.py) is pure, no session or clock; `scripts/seed.py` saves it through the services with each day's own `today`/`now`. Nothing in the plan is checked in or out on `today` itself.
