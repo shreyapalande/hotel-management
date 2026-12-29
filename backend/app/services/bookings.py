@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import and_, exists, or_, select
+from sqlalchemy import ColumnElement, and_, exists, or_, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -420,6 +420,15 @@ async def check_out(
     return booking
 
 
+def arriving_on(today: date) -> ColumnElement[bool]:
+    """Who can still check in: late arrivals too, until their check-out day."""
+    return and_(
+        Booking.status == BookingStatus.UNCONFIRMED,
+        Booking.check_in <= today,
+        Booking.check_out > today,
+    )
+
+
 @dataclass(frozen=True)
 class TodayBoard:
     date: date
@@ -431,12 +440,6 @@ class TodayBoard:
 async def list_today(session: AsyncSession, prop: Property, today: date) -> TodayBoard:
     """Who arrives, leaves and stays on the hotel's current day. With cabin and
     guest loaded, for BookingResponse."""
-    # Late arrivals included, until their check-out day.
-    arriving = and_(
-        Booking.status == BookingStatus.UNCONFIRMED,
-        Booking.check_in <= today,
-        Booking.check_out > today,
-    )
     # No dates: a guest who should have left yesterday is still in the cabin.
     in_house = Booking.status == BookingStatus.CHECKED_IN
 
@@ -446,7 +449,7 @@ async def list_today(session: AsyncSession, prop: Property, today: date) -> Toda
     stmt = (
         select(Booking)
         .join(Booking.cabin)
-        .where(Booking.property_id == prop.id, or_(arriving, in_house))
+        .where(Booking.property_id == prop.id, or_(arriving_on(today), in_house))
         .options(selectinload(Booking.cabin), selectinload(Booking.guest))
         .order_by(Cabin.name, Booking.id)
     )

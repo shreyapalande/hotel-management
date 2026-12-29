@@ -15,6 +15,12 @@ class PropertyNotFoundError(AppError):
     message = "Property not found"
 
 
+class DemoNotAllowedError(AppError):
+    status_code = 403
+    code = "DEMO_NOT_ALLOWED"
+    message = "Demo users can't create properties"
+
+
 class InvalidNightsRangeError(AppError):
     status_code = 422
     code = "INVALID_NIGHTS_RANGE"
@@ -29,6 +35,8 @@ class InvalidCheckTimesError(AppError):
 
 async def create_property(session: AsyncSession, user: User, data: PropertyCreate) -> Property:
     """Create a property and make `user` its Owner, in one transaction."""
+    if user.is_demo:
+        raise DemoNotAllowedError
     prop = Property(name=data.name, timezone=data.timezone)
     session.add(prop)
     await session.flush()  # prop.id exists now; nothing is committed yet

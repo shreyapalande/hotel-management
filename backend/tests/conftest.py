@@ -34,6 +34,8 @@ os.environ["DATABASE_URL"] = (
 os.environ["JWT_SECRET"] = "test-only-secret-" + "x" * 32
 # Production's value, whatever the dev .env says (the client uses https).
 os.environ["COOKIE_SECURE"] = "true"
+# Off, as on a server that never heard of it; the demo tests turn it on themselves.
+os.environ["DEMO_ENABLED"] = "false"
 
 import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402
@@ -165,4 +167,18 @@ async def client(connection: AsyncConnection) -> AsyncIterator[AsyncClient]:
     app.dependency_overrides[get_session] = override_get_session
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as client:
+        yield client
+
+
+@pytest.fixture
+async def real_client(
+    committing_sessions: async_sessionmaker[AsyncSession],
+) -> AsyncIterator[AsyncClient]:
+    """The app with its own get_session on real, committing connections: each
+    request is the whole route, permission check included. An unexpected error
+    comes back as the 500 a user would get, instead of being raised here."""
+    app = create_app()
+    app.state.sessionmaker = committing_sessions
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="https://test") as client:
         yield client

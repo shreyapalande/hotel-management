@@ -1,10 +1,12 @@
-from datetime import datetime, time
+from datetime import date, datetime, time
 from decimal import Decimal
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     Identity,
+    Index,
     Integer,
     Numeric,
     String,
@@ -26,6 +28,14 @@ class Property(Base):
         CheckConstraint("breakfast_price >= 0", name="breakfast_price_non_negative"),
         # Leaves time to clean the cabin between two guests on the same day.
         CheckConstraint("check_out_time <= check_in_time", name="check_out_time_lte_check_in_time"),
+        # At most one demo hotel. The index holds only the demo row, and its
+        # value there is always true: a second row clashes whatever its date.
+        Index(
+            "uq_properties_one_demo",
+            text("(demo_built_on IS NOT NULL)"),
+            unique=True,
+            postgresql_where=text("demo_built_on IS NOT NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
@@ -40,4 +50,7 @@ class Property(Base):
     # The hotel's local time. Shown to people, never enforced.
     check_in_time: Mapped[time] = mapped_column(Time, server_default=text("'15:00'"))
     check_out_time: Mapped[time] = mapped_column(Time, server_default=text("'11:00'"))
+    # NULL for every real hotel. The day the demo hotel was last rebuilt, and
+    # what allows services/demo.py to delete its rows. Set nowhere else.
+    demo_built_on: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

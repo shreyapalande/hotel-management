@@ -205,3 +205,8 @@ Goal: Front desk books a free cabin; two people booking the same cabin at once g
 - No answer or a 5xx during check-in: we don't know if it was saved. The booking is reloaded before another try is allowed.
 - Real moments (checked in, booked) use `formatHotelTime` with the property's timezone.
 - Demo data: `build_plan(today)` (app/services/demo_plan.py) is pure, no session or clock; `scripts/seed.py` saves it through the services with each day's own `today`/`now`. Nothing in the plan is checked in or out on `today` itself.
+- Demo hotel (app/services/demo.py; `DEMO_ENABLED=true`, off by default): the one property whose `demo_built_on` isn't NULL (`uq_properties_one_demo`). Set `demo_built_on` and `users.is_demo` nowhere else. A login rebuilds it if it was built on an earlier UTC day or nobody is left to check in.
+- A rebuild is one transaction and uses no service that commits. It deletes only rows with the demo hotel's property_id, never users or properties, and stops if the Owner isn't an is_demo user. Lock order: `pg_advisory_xact_lock`, the hotel row (FOR NO KEY UPDATE), the cabins. If it fails, the old data stays and the visitor still gets in.
+- A new table with a property_id, or a new setting on properties, must be added to `rebuild` / `HOTEL`.
+- Demo users are shared: reusing an old refresh token doesn't end their other sessions, they can't create properties, and with the demo off their refresh is a 401. Their `@demo.invalid` addresses fail EmailStr, so responses use `str` for emails.
+- ORM bulk inserts need `execution_options={"render_nulls": True}`, or rows with different empty fields become separate INSERTs.

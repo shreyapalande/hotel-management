@@ -2,15 +2,13 @@
 Managers saving at once. Who may call it is the permission matrix's job."""
 
 import asyncio
-from collections.abc import AsyncIterator
 from datetime import time
 from typing import Any
 
 import pytest
-from httpx import ASGITransport, AsyncClient, Response
+from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.main import create_app
 from app.models import Property, User
 from app.schemas.properties import PropertySettingsUpdate
 from app.services import properties as properties_service
@@ -114,20 +112,6 @@ async def test_bad_values_are_422_under_their_field(
 
 
 # --- two Managers at once ---
-
-
-@pytest.fixture
-async def real_client(
-    committing_sessions: async_sessionmaker[AsyncSession],
-) -> AsyncIterator[AsyncClient]:
-    """The app with its own get_session on real, committing connections: each
-    request is the whole route, permission check included. An unexpected error
-    comes back as the 500 a user would get, instead of being raised here."""
-    app = create_app()
-    app.state.sessionmaker = committing_sessions
-    transport = ASGITransport(app=app, raise_app_exceptions=False)
-    async with AsyncClient(transport=transport, base_url="https://test") as client:
-        yield client
 
 
 async def _real_property(

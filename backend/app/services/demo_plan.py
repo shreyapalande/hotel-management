@@ -6,7 +6,7 @@ services). The same `today` always gives the same plan.
 
 import random
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal
 
 from app.models import BookingStatus
@@ -27,6 +27,11 @@ LAST_NAMES = [
 ]  # fmt: skip
 NATIONALITIES = ["British", "German", "Indian", "Japanese", "Brazilian", "Nigerian", "French"]
 
+
+# When things happened on their day, in the hotel's time.
+BOOKED_AT = time(12, 30)
+CHECKED_IN_AT = time(15, 30)
+CHECKED_OUT_AT = time(10, 30)
 
 PAST_DAYS = 90
 HORIZON = 60  # days ahead

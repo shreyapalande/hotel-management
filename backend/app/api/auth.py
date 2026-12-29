@@ -4,8 +4,15 @@ from fastapi import APIRouter, Cookie, Response, status
 
 from app.config import get_settings
 from app.db import SessionDep
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
+from app.schemas.auth import (
+    DemoLoginRequest,
+    DemoStatusResponse,
+    LoginRequest,
+    RegisterRequest,
+    TokenResponse,
+)
 from app.services import auth as auth_service
+from app.services import demo as demo_service
 from app.services.auth import InvalidRefreshTokenError
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -57,6 +64,22 @@ async def register(body: RegisterRequest, session: SessionDep, response: Respons
 async def login(body: LoginRequest, session: SessionDep, response: Response) -> TokenResponse:
     user = await auth_service.authenticate(session, email=body.email, password=body.password)
     tokens = await auth_service.issue_tokens(session, user.id)
+    _set_refresh_cookie(response, tokens.refresh_token)
+    return TokenResponse(access_token=tokens.access_token)
+
+
+@router.get("/demo")
+async def demo_status() -> DemoStatusResponse:
+    """Whether the login page offers the demo."""
+    return DemoStatusResponse(enabled=get_settings().demo_enabled)
+
+
+@router.post("/demo")
+async def demo_login(
+    body: DemoLoginRequest, session: SessionDep, response: Response
+) -> TokenResponse:
+    """Log in to the demo hotel with this role; rebuilds the hotel when needed."""
+    tokens = await demo_service.log_in(session, body.role)
     _set_refresh_cookie(response, tokens.refresh_token)
     return TokenResponse(access_token=tokens.access_token)
 

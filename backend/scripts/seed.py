@@ -37,7 +37,10 @@ from app.schemas.guests import GuestCreate
 from app.schemas.properties import PropertyCreate, PropertySettingsUpdate
 from app.services import auth, bookings, cabins, guests, invitations, properties
 from app.services.demo_plan import (
+    BOOKED_AT,
     BREAKFAST_PRICE,
+    CHECKED_IN_AT,
+    CHECKED_OUT_AT,
     MAX_GUESTS,
     MAX_NIGHTS,
     MIN_NIGHTS,
@@ -194,8 +197,8 @@ async def _guests(
     return ids
 
 
-def _at(day: date, hour: int, prop: Property) -> datetime:
-    return datetime.combine(day, time(hour, 30), ZoneInfo(prop.timezone))
+def _at(day: date, moment: time, prop: Property) -> datetime:
+    return datetime.combine(day, moment, ZoneInfo(prop.timezone))
 
 
 async def _bookings(
@@ -254,7 +257,7 @@ async def _replay(
     the app stays. Dates come from the booking: it may be from an earlier day."""
     # The database stamps the real time, and no service can change that: a
     # past stay would say it was booked after it ended.
-    booked_at = _at(booking.check_in + (plan.booked_on - plan.check_in), 12, prop)
+    booked_at = _at(booking.check_in + (plan.booked_on - plan.check_in), BOOKED_AT, prop)
     if booking.created_at > booked_at and plan.booked_on < plan.check_in:
         booking.created_at = booked_at
         await session.commit()
@@ -270,7 +273,7 @@ async def _replay(
                 booking.id,
                 add_breakfast=False,
                 amount_paid=booking.total_price,
-                now=_at(booking.check_in, 15, prop),
+                now=_at(booking.check_in, CHECKED_IN_AT, prop),
             )
         except bookings.CabinOccupiedError:
             # Someone was checked in there by hand: they stay, this one waits.
@@ -281,7 +284,7 @@ async def _replay(
         counts["guests checked in"] += 1
     if plan.checked_out_on is not None and booking.status == BookingStatus.CHECKED_IN:
         left = booking.check_in + (plan.checked_out_on - plan.check_in)
-        await bookings.check_out(session, prop, booking.id, now=_at(left, 10, prop))
+        await bookings.check_out(session, prop, booking.id, now=_at(left, CHECKED_OUT_AT, prop))
         counts["guests checked out"] += 1
 
 
