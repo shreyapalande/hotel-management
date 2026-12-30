@@ -7,6 +7,7 @@ import { buttonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
 import { formatTimestamp } from "../../components/formatTimestamp";
+import { pageTitleClass } from "../../components/headingStyles";
 import { textLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
 import { GuestBookings } from "../bookings/GuestBookings";
@@ -47,7 +48,7 @@ function GuestDetail({ guestId }: { guestId: number }) {
     <section aria-labelledby="guest-title">
       <BackLink />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h2 id="guest-title" className="text-xl font-normal">
+        <h2 id="guest-title" className={pageTitleClass}>
           {data.full_name}
         </h2>
         {canWrite && (

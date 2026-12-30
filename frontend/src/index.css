@@ -89,15 +89,10 @@
     @apply text-ink;
   }
 
-  /* Section and dialog titles. No weight class on headings, except
-     font-normal on an <h2> that is the page's title. */
+  /* Section and dialog titles. A page's title uses pageTitleClass instead. */
   h1,
   h2,
   h3 {
     @apply font-serif font-medium;
-  }
-
-  h1 {
-    @apply font-normal;
   }
 }

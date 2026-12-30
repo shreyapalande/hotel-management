@@ -8,6 +8,7 @@ import { primaryButtonClass } from "../../components/buttonStyles";
 import { ErrorState } from "../../components/ErrorState";
 import { Forbidden } from "../../components/Forbidden";
 import { showSubmitError } from "../../components/formErrors";
+import { pageTitleClass } from "../../components/headingStyles";
 import { Loading } from "../../components/Loading";
 import { errorBoxClass } from "../../components/messageStyles";
 import { TextField } from "../../components/TextField";
@@ -91,7 +92,7 @@ function SettingsForm({ property }: { property: Property }) {
 
   return (
     <section aria-labelledby="settings-title">
-      <h2 id="settings-title" className="mb-4 text-xl font-normal">
+      <h2 id="settings-title" className={`mb-4 ${pageTitleClass}`}>
         Settings
       </h2>
       <form onSubmit={onSubmit} noValidate className="flex max-w-sm flex-col gap-4">

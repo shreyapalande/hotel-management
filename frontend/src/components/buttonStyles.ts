@@ -6,7 +6,7 @@ const focusOutline =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest";
 
 // inline-flex centres the text of a link too: min-height alone wouldn't.
-const base = `inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 text-sm disabled:opacity-50 ${focusOutline}`;
+const base = `inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm disabled:opacity-50 ${focusOutline}`;
 
 const rowBase = `rounded-md border bg-white px-2 py-1 text-sm hover:bg-gray-50 disabled:opacity-50 ${focusOutline}`;
 

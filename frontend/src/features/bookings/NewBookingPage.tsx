@@ -5,6 +5,7 @@ import { availabilityKeys } from "../../api/bookings";
 import type { AvailabilityQuery } from "../../api/types";
 import { formatDate, nightsBetween } from "../../components/dates";
 import { EmptyState } from "../../components/EmptyState";
+import { pageTitleClass } from "../../components/headingStyles";
 import { textLinkClass } from "../../components/linkStyles";
 import { DemoGone } from "../demo/DemoGone";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
@@ -101,7 +102,7 @@ function BookingWizard() {
 
   return (
     <section aria-labelledby="new-booking-title" className="flex flex-col gap-6">
-      <h2 id="new-booking-title" className="text-xl font-normal">
+      <h2 id="new-booking-title" className={pageTitleClass}>
         New booking
       </h2>
       <StepBar current={step} />

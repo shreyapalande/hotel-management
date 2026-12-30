@@ -101,7 +101,7 @@ function PropertyFrame({ hotel, nav, children }: PropertyFrameProps) {
     <div className="lg:flex lg:items-start">
       {/* No transform, filter, backdrop-filter or contain here: the nav inside is
           position: fixed, and would then be fixed to this header, not the screen. */}
-      <header className="flex items-center gap-3 bg-forest px-4 py-1.5 text-white lg:sticky lg:top-(--banner-height) lg:h-[calc(100dvh-var(--banner-height))] lg:w-54 lg:shrink-0 lg:flex-col lg:items-stretch lg:gap-5 lg:overflow-y-auto lg:py-4">
+      <header className="flex items-center gap-2 bg-forest px-4 py-1.5 text-white lg:sticky lg:top-(--banner-height) lg:h-[calc(100dvh-var(--banner-height))] lg:w-54 lg:shrink-0 lg:flex-col lg:items-stretch lg:gap-5 lg:overflow-y-auto lg:py-4">
         <HomeLink />
         {hotel}
         {nav}
@@ -126,7 +126,9 @@ function Hotel({ propertyId, properties }: { propertyId: number; properties: Pro
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2 lg:flex-none">
       {/* On phones the switcher already shows the name; screen readers keep the heading. */}
-      <h1 className={`text-xl lg:break-words ${canSwitch ? "max-lg:sr-only" : "max-lg:truncate"}`}>
+      <h1
+        className={`font-sans text-base leading-5 font-semibold wrap-anywhere ${canSwitch ? "max-lg:sr-only" : "max-lg:line-clamp-2"}`}
+      >
         {name ?? "Property"}
       </h1>
       {canSwitch && <PropertySwitcher current={propertyId} properties={properties} />}
@@ -147,7 +149,7 @@ function PropertySwitcher({
       aria-label="Switch property"
       value={current}
       onChange={(event) => void navigate(`/p/${event.target.value}`)}
-      className={`min-h-11 w-full rounded-md border border-white/50 bg-forest-light px-2 text-sm text-white ${onForestFocus}`}
+      className={`min-h-11 w-full rounded-md border border-white/50 bg-forest-light px-1.5 text-sm text-white lg:px-2 ${onForestFocus}`}
     >
       {properties.map((p) => (
         <option key={p.id} value={p.id} className="bg-white text-ink">

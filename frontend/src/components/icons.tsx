@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 // Drawn by hand on a 24 x 24 grid, in the colour of the text around them.
 // Always next to a text label, so screen readers skip them.
 
-function Icon({ children }: { children: ReactNode }) {
+function Icon({ size = "size-5", children }: { size?: string; children: ReactNode }) {
   return (
     <svg
       aria-hidden="true"
@@ -13,7 +13,7 @@ function Icon({ children }: { children: ReactNode }) {
       strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="size-5 shrink-0"
+      className={`${size} shrink-0`}
     >
       {children}
     </svg>
@@ -108,6 +108,15 @@ export function StayingIcon() {
   return (
     <Icon>
       <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />
+    </Icon>
+  );
+}
+
+/** Smaller: it goes inside a button, before its text. */
+export function PlusIcon() {
+  return (
+    <Icon size="size-4">
+      <path d="M12 5v14M5 12h14" />
     </Icon>
   );
 }

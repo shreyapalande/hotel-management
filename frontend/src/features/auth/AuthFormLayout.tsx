@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { primaryButtonClass } from "../../components/buttonStyles";
+import { pageTitleClass } from "../../components/headingStyles";
 import { errorBoxClass } from "../../components/messageStyles";
 
 type AuthFormLayoutProps = {
@@ -14,7 +15,7 @@ type AuthFormLayoutProps = {
 export function AuthFormLayout({ title, formError, children, footer }: AuthFormLayoutProps) {
   return (
     <main className="mx-auto max-w-sm p-8">
-      <h1 className="text-2xl">{title}</h1>
+      <h1 className={pageTitleClass}>{title}</h1>
       {formError !== undefined && (
         <p role="alert" className={`mt-4 ${errorBoxClass}`}>
           {formError}

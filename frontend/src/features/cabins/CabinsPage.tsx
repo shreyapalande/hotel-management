@@ -5,6 +5,7 @@ import type { Cabin } from "../../api/types";
 import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
+import { pageTitleClass } from "../../components/headingStyles";
 import { Loading } from "../../components/Loading";
 import { lastPage } from "../../components/paging";
 import { Pagination } from "../../components/Pagination";
@@ -34,7 +35,7 @@ export function CabinsPage() {
   return (
     <section aria-labelledby="cabins-title">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h2 id="cabins-title" className="text-xl font-normal">
+        <h2 id="cabins-title" className={pageTitleClass}>
           Cabins
         </h2>
         {newCabinButton}

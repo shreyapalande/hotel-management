@@ -12,8 +12,9 @@ import {
 } from "../../components/buttonStyles";
 import { formatDate } from "../../components/dates";
 import { ErrorState } from "../../components/ErrorState";
-import { ArrivalsIcon, DeparturesIcon, StayingIcon } from "../../components/icons";
-import { listLinkClass, mutedLinkClass } from "../../components/linkStyles";
+import { pageTitleClass } from "../../components/headingStyles";
+import { ArrivalsIcon, DeparturesIcon, PlusIcon, StayingIcon } from "../../components/icons";
+import { mutedLinkClass, nameLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
 import { errorBoxClass } from "../../components/messageStyles";
 import { alreadyCheckedOut, goneFromDemo } from "../bookings/alreadyCheckedOut";
@@ -84,12 +85,13 @@ function TodayLists() {
   );
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="@container flex flex-col gap-8">
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-xl font-normal">Today, {formatDate(date)}</h2>
+          <h2 className={pageTitleClass}>Today, {formatDate(date)}</h2>
           {canCreate && (
             <Link to={`/p/${propertyId}/bookings/new`} className={primaryButtonClass}>
+              <PlusIcon />
               New booking
             </Link>
           )}
@@ -105,8 +107,10 @@ function TodayLists() {
           {message}
         </p>
       ))}
-      {/* items-start: each list keeps its own height when a question opens in the other. */}
-      <div className="grid gap-8 md:grid-cols-2 md:items-start">
+      {/* Two columns by the width of this content (@container), not of the window: the
+          sidebar takes some. From 60rem a normal row fits with its button beside it.
+          items-start: each list keeps its own height when a question opens in the other. */}
+      <div className="grid gap-8 @min-[60rem]:grid-cols-2 @min-[60rem]:items-start">
         <BookingGroup
           title="Arrivals"
           icon={<ArrivalsIcon />}
@@ -169,21 +173,27 @@ function BookingGroup({
     <section aria-labelledby={titleId}>
       <h3
         id={titleId}
-        className={`relative flex items-center gap-2 rounded-md px-3 py-2 ${barClass}`}
+        className={`relative flex items-center gap-2 rounded-md px-3 py-2 text-2xl ${barClass}`}
       >
         {icon}
         {/* Read out as "Arrivals (3)"; the 3 on the right is only for the eye. */}
         <span>
           {title} <span className="sr-only">({bookings.length})</span>
         </span>
-        <span aria-hidden="true" className="ml-auto font-sans text-sm">
+        <span aria-hidden="true" className="ml-auto">
           {bookings.length}
         </span>
       </h3>
       {bookings.length === 0 ? (
         <p className="px-3 py-3 text-sm text-muted">{empty}</p>
       ) : (
-        <ul className={twoColumns ? "md:grid md:grid-cols-2 md:items-start md:gap-x-8" : undefined}>
+        <ul
+          className={
+            twoColumns
+              ? "@min-[60rem]:grid @min-[60rem]:grid-cols-2 @min-[60rem]:items-start @min-[60rem]:gap-x-8"
+              : undefined
+          }
+        >
           {bookings.map((booking) => (
             <li
               key={booking.id}
@@ -203,8 +213,8 @@ function BookingSummary({ booking, label }: { booking: Booking; label: string | 
   const { propertyId } = usePropertyAccess();
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <p className="flex flex-wrap items-center gap-x-2">
-        <Link to={`/p/${propertyId}/guests/${booking.guest.id}`} className={listLinkClass}>
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <Link to={`/p/${propertyId}/guests/${booking.guest.id}`} className={nameLinkClass}>
           {booking.guest.name}
         </Link>
         {label !== null && <span className="font-medium text-ember-dark">{label}</span>}

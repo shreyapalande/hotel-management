@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useProperties } from "../../api/properties";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
+import { pageTitleClass } from "../../components/headingStyles";
 import { listLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
 import { useCurrentUser } from "../auth/authContext";
@@ -13,7 +14,7 @@ export function PropertiesPage() {
   const { is_demo } = useCurrentUser();
   return (
     <main className="mx-auto max-w-5xl p-8">
-      <h1 className="text-2xl">Your properties</h1>
+      <h1 className={pageTitleClass}>Your properties</h1>
       <PropertyList />
       {/* The backend refuses it too: 403 DEMO_NOT_ALLOWED. */}
       {!is_demo && (

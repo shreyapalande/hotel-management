@@ -10,6 +10,7 @@ import { formatDate, nightsBetween } from "../../components/dates";
 import { ErrorState } from "../../components/ErrorState";
 import { errorMessage } from "../../components/errorMessage";
 import { formatHotelTime } from "../../components/formatTimestamp";
+import { pageTitleClass } from "../../components/headingStyles";
 import { listLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
 import { errorBoxClass } from "../../components/messageStyles";
@@ -58,7 +59,7 @@ function BookingDetail({ bookingId }: { bookingId: number }) {
     <section aria-labelledby="booking-title">
       <BookingsLink />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h2 id="booking-title" className="flex items-center gap-3 text-xl font-normal">
+        <h2 id="booking-title" className={`flex flex-wrap items-center gap-3 ${pageTitleClass}`}>
           {data.cabin.name}, {formatDate(data.check_in)} – {formatDate(data.check_out)}
           <StatusBadge status={data.status} />
         </h2>

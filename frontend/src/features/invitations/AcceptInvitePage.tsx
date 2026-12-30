@@ -6,6 +6,7 @@ import { primaryButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
 import { errorMessage } from "../../components/errorMessage";
+import { pageTitleClass } from "../../components/headingStyles";
 import { textLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
 import { errorBoxClass } from "../../components/messageStyles";
@@ -75,7 +76,7 @@ function Invitation({ token }: { token: string }) {
 
     return (
       <div className="flex flex-col items-center gap-4 text-center">
-        <h1 className="text-xl">This invitation isn't for you</h1>
+        <h1 className={pageTitleClass}>This invitation isn't for you</h1>
         <p className="text-ink">
           It was sent to <strong>{invitation.email}</strong>, but you're logged in as{" "}
           <strong>{me.email}</strong>. Log out, then log in or register with the invited address.
@@ -104,7 +105,7 @@ function Invitation({ token }: { token: string }) {
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <h1 className="text-xl">
+      <h1 className={pageTitleClass}>
         Join {invitation.property_name} as {roleLabel[invitation.role]}
       </h1>
       {accept.error !== null && (

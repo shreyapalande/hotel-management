@@ -4,6 +4,7 @@ import { useGuests } from "../../api/guests";
 import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
+import { pageTitleClass } from "../../components/headingStyles";
 import { Loading } from "../../components/Loading";
 import { lastPage } from "../../components/paging";
 import { Pagination } from "../../components/Pagination";
@@ -33,7 +34,7 @@ export function GuestsPage() {
   return (
     <section aria-labelledby="guests-title">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h2 id="guests-title" className="text-xl font-normal">
+        <h2 id="guests-title" className={pageTitleClass}>
           Guests
         </h2>
         {newGuestButton}

@@ -8,6 +8,7 @@ import { formatDate } from "../../components/dates";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
 import { Forbidden } from "../../components/Forbidden";
+import { pageTitleClass } from "../../components/headingStyles";
 import { textLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
 import { BookingNotFound } from "../bookings/BookingNotFound";
@@ -59,7 +60,7 @@ function CheckIn({ bookingId }: { bookingId: number }) {
 
   return (
     <section aria-labelledby="checkin-title" className="flex max-w-lg flex-col gap-4">
-      <h2 id="checkin-title" className="text-xl font-normal">
+      <h2 id="checkin-title" className={pageTitleClass}>
         Check in
       </h2>
       {notice !== null && (

@@ -1,3 +1,4 @@
+import { pageTitleClass } from "../../components/headingStyles";
 import { Loading } from "../../components/Loading";
 
 /**
@@ -7,7 +8,7 @@ import { Loading } from "../../components/Loading";
 export function AuthLoading() {
   return (
     <main className="mx-auto flex max-w-md flex-col items-center gap-2 px-4 pt-24 text-center">
-      <h1 className="text-2xl">Hotel management system</h1>
+      <h1 className={pageTitleClass}>Hotel management system</h1>
       <p className="text-muted">
         A staff dashboard for cabin hotels: bookings, check-in and check-out, and a role for each
         colleague.
