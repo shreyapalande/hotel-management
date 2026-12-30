@@ -52,6 +52,7 @@ export function RegisterPage() {
           label="Name"
           autoComplete="name"
           error={errors.full_name?.message}
+          className="min-h-12"
           {...register("full_name")}
         />
         <TextField
@@ -59,6 +60,7 @@ export function RegisterPage() {
           type="email"
           autoComplete="email"
           error={errors.email?.message}
+          className="min-h-12"
           {...register("email")}
         />
         <TextField
@@ -67,6 +69,7 @@ export function RegisterPage() {
           // new-password: password managers offer to generate one here.
           autoComplete="new-password"
           error={errors.password?.message}
+          className="min-h-12"
           {...register("password")}
         />
         <SubmitButton pending={isSubmitting}>

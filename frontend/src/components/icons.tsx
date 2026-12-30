@@ -145,3 +145,12 @@ export function BackIcon() {
     </Icon>
   );
 }
+
+/** At the end of a row that opens something. */
+export function ForwardIcon() {
+  return (
+    <Icon>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </Icon>
+  );
+}

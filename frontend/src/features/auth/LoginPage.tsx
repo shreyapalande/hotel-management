@@ -65,6 +65,14 @@ export function LoginPage() {
           </Link>
         </>
       }
+      extra={
+        <DemoLogin
+          opening={opening}
+          disabled={isSubmitting}
+          error={demoLogin.error}
+          onChoose={(role) => void openDemo(role)}
+        />
+      }
     >
       {/* noValidate: the browser's own bubbles would show before our messages. */}
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
@@ -73,6 +81,7 @@ export function LoginPage() {
           type="email"
           autoComplete="email"
           error={errors.email?.message}
+          className="min-h-12"
           {...register("email")}
         />
         <TextField
@@ -80,18 +89,13 @@ export function LoginPage() {
           type="password"
           autoComplete="current-password"
           error={errors.password?.message}
+          className="min-h-12"
           {...register("password")}
         />
         <SubmitButton pending={isSubmitting || opening !== null}>
           {isSubmitting ? "Logging in…" : "Log in"}
         </SubmitButton>
       </form>
-      <DemoLogin
-        opening={opening}
-        disabled={isSubmitting}
-        error={demoLogin.error}
-        onChoose={(role) => void openDemo(role)}
-      />
     </AuthFormLayout>
   );
 }

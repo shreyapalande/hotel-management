@@ -6,13 +6,23 @@ const focusOutline =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest";
 
 // inline-flex centres the text of a link too: min-height alone wouldn't.
-const base = `inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm disabled:opacity-50 ${focusOutline}`;
+const unsized = `inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm disabled:opacity-50 ${focusOutline}`;
+
+const base = `${unsized} min-h-11`;
 
 const rowBase = `rounded-md border bg-white px-2 py-1 text-sm hover:bg-gray-50 disabled:opacity-50 ${focusOutline}`;
 
 export const buttonClass = `${base} border border-field bg-white hover:bg-gray-50`;
 
-export const primaryButtonClass = `${base} bg-ember font-medium text-white hover:bg-ember-dark`;
+const primaryColours = "bg-ember font-medium text-white hover:bg-ember-dark";
+
+export const primaryButtonClass = `${base} ${primaryColours}`;
+
+/** The one button of Log in, Create account and the invite: as high as their inputs. */
+export const largePrimaryButtonClass = `${unsized} min-h-12 w-full ${primaryColours}`;
+
+/** A whole row of a list as one button, with thin lines between the rows. Fading is up to the row. */
+export const listRowButtonClass = `group flex min-h-11 w-full items-center gap-4 py-3 text-left text-sm ${focusOutline}`;
 
 /** Check in on the Today page. */
 export const forestButtonClass = `${base} bg-forest font-medium text-white hover:bg-forest-light`;

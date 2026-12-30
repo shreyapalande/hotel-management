@@ -1,11 +1,12 @@
+import type { ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
 import { useLogout } from "../../api/auth";
 import { useAcceptInvitation, useInvitationPreview } from "../../api/invitations";
-import { primaryButtonClass } from "../../components/buttonStyles";
-import { EmptyState } from "../../components/EmptyState";
+import { largePrimaryButtonClass } from "../../components/buttonStyles";
 import { ErrorState } from "../../components/ErrorState";
 import { errorMessage } from "../../components/errorMessage";
+import { formColumnClass } from "../../components/formColumn";
 import { pageTitleClass } from "../../components/headingStyles";
 import { textLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
@@ -29,16 +30,26 @@ export function AcceptInvitePage() {
   const token = location.hash.slice(1);
 
   return (
-    <main className="mx-auto max-w-lg p-8">
+    <main className={`${formColumnClass} pt-[clamp(2rem,8vh,6rem)]`}>
       {token === "" ? (
-        <EmptyState title="This invite link is incomplete">
+        <InviteProblem title="This invite link is incomplete">
           <p>Ask for the link again and open it in full.</p>
           {backToProperties}
-        </EmptyState>
+        </InviteProblem>
       ) : (
         <Invitation token={token} />
       )}
     </main>
+  );
+}
+
+/** Why this link can't be used. The h2 EmptyState has, with this page's look. */
+function InviteProblem({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-start gap-4 text-muted">
+      <h2 className={`${pageTitleClass} text-ink`}>{title}</h2>
+      {children}
+    </div>
   );
 }
 
@@ -56,7 +67,7 @@ function Invitation({ token }: { token: string }) {
   if (preview.isError) {
     const message = invitationErrorMessage(preview.error);
     if (message !== null) {
-      return <EmptyState title={message}>{backToProperties}</EmptyState>;
+      return <InviteProblem title={message}>{backToProperties}</InviteProblem>;
     }
     return <ErrorState error={preview.error} onRetry={() => void preview.refetch()} />;
   }
@@ -75,9 +86,9 @@ function Invitation({ token }: { token: string }) {
     }
 
     return (
-      <div className="flex flex-col items-center gap-4 text-center">
+      <div className="flex flex-col gap-6">
         <h1 className={pageTitleClass}>This invitation isn't for you</h1>
-        <p className="text-ink">
+        <p className="wrap-anywhere">
           It was sent to <strong>{invitation.email}</strong>, but you're logged in as{" "}
           <strong>{me.email}</strong>. Log out, then log in or register with the invited address.
         </p>
@@ -85,7 +96,7 @@ function Invitation({ token }: { token: string }) {
           type="button"
           onClick={() => void onLogout()}
           disabled={logout.isPending}
-          className={primaryButtonClass}
+          className={largePrimaryButtonClass}
         >
           {logout.isPending ? "Logging out…" : "Log out"}
         </button>
@@ -104,7 +115,7 @@ function Invitation({ token }: { token: string }) {
   }
 
   return (
-    <div className="flex flex-col items-center gap-4 text-center">
+    <div className="flex flex-col gap-6">
       <h1 className={pageTitleClass}>
         Join {invitation.property_name} as {roleLabel[invitation.role]}
       </h1>
@@ -117,7 +128,7 @@ function Invitation({ token }: { token: string }) {
         type="button"
         onClick={() => void onAccept()}
         disabled={accept.isPending}
-        className={primaryButtonClass}
+        className={largePrimaryButtonClass}
       >
         {accept.isPending ? "Joining…" : "Accept"}
       </button>

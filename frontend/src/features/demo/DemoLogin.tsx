@@ -1,9 +1,12 @@
 import { useDemoStatus } from "../../api/auth";
 import type { Role } from "../../api/types";
-import { buttonClass } from "../../components/buttonStyles";
+import { listRowButtonClass } from "../../components/buttonStyles";
 import { errorMessage } from "../../components/errorMessage";
+import { ForwardIcon } from "../../components/icons";
 import { textLinkClass } from "../../components/linkStyles";
+import { SlowMessage } from "../../components/Loading";
 import { errorBoxClass } from "../../components/messageStyles";
+import { Spinner } from "../../components/Spinner";
 import { roleLabel } from "../properties/roles";
 
 /** The role a visitor most likely wants to try first. */
@@ -51,35 +54,51 @@ export function DemoLogin({ opening, disabled, error, onChoose }: DemoLoginProps
   const waking = status.data === undefined;
   return (
     <section aria-labelledby="demo-title" className="mt-8 border-t border-line pt-6">
-      <h2 id="demo-title">Or try the demo, no account needed</h2>
-      {/* Always there, so screen readers announce it when its text changes. */}
-      <p role="status" className="mt-1 text-sm text-muted">
-        {waking && "Waking up the server…"}
-        {opening !== null && "Preparing the demo hotel. This can take a few seconds…"}
-      </p>
+      <h2 id="demo-title" className="text-lg">
+        Or try the demo, no account needed
+      </h2>
+      {/* Always there, so screen readers announce it when its text changes. One line
+          is kept free for it: the rows mustn't move just when they can be clicked. */}
+      <div role="status" className="mt-1 min-h-5 text-sm">
+        {waking && (
+          <>
+            <div className="flex items-center gap-2">
+              <Spinner size="size-4" />
+              <p>Waking up the server…</p>
+            </div>
+            <SlowMessage>This can take up to a minute the first time.</SlowMessage>
+          </>
+        )}
+        {opening !== null && <p>Preparing the demo hotel. This can take a few seconds…</p>}
+      </div>
       {error !== null && opening === null && (
         <p role="alert" className={`mt-2 ${errorBoxClass}`}>
           {errorMessage(error)}
         </p>
       )}
-      <div className="mt-3 flex flex-col gap-2">
+      <ul className="mt-2 divide-y divide-line border-y border-line">
         {DEMO_ROLES.map(({ role, does }) => (
-          <button
-            key={role}
-            type="button"
-            onClick={() => onChoose(role)}
-            disabled={waking || disabled || opening !== null}
-            className={buttonClass}
-          >
-            <span className="w-full text-left">
-              <span className="block font-medium">
-                {opening === role ? "Opening the demo…" : `Try as ${roleLabel[role]}`}
-              </span>{" "}
-              <span className="block text-muted">{does}</span>
-            </span>
-          </button>
+          <li key={role}>
+            <button
+              type="button"
+              onClick={() => onChoose(role)}
+              disabled={waking || disabled || opening !== null}
+              // The one being opened doesn't fade with the others.
+              className={`${listRowButtonClass} ${opening === role ? "" : "disabled:opacity-50"}`}
+            >
+              <span className="flex-1">
+                <span className="block font-bold group-enabled:group-hover:underline">
+                  {opening === role ? "Opening the demo…" : `Try as ${roleLabel[role]}`}
+                </span>{" "}
+                <span className="block text-muted">{does}</span>
+              </span>
+              <span className="flex text-ember">
+                {opening === role ? <Spinner size="size-5" /> : <ForwardIcon />}
+              </span>
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
