@@ -21,9 +21,7 @@ export function GuestBookings({ guestId }: { guestId: number }) {
   return (
     <section aria-labelledby="guest-bookings-title" className="mt-8">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-4">
-        <h3 id="guest-bookings-title" className="font-semibold text-gray-900">
-          Bookings
-        </h3>
+        <h3 id="guest-bookings-title">Bookings</h3>
         {canCreate && (
           // The draft keeps the guest: after dates and cabin, Confirm comes next.
           <Link to={`/p/${propertyId}/bookings/new?guest_id=${guestId}`} className={buttonClass}>
@@ -37,7 +35,7 @@ export function GuestBookings({ guestId }: { guestId: number }) {
       ) : bookings.isError ? (
         <ErrorState error={bookings.error} onRetry={() => void bookings.refetch()} />
       ) : bookings.data.total === 0 ? (
-        <p className="text-sm text-gray-600">No bookings yet.</p>
+        <p className="text-sm text-muted">No bookings yet.</p>
       ) : bookings.data.items.length === 0 ? (
         <button
           type="button"

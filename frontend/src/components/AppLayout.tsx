@@ -2,6 +2,7 @@ import { Link, Outlet, useNavigate } from "react-router";
 
 import { useLogout } from "../api/auth";
 import { useCurrentUser } from "../features/auth/authContext";
+import { buttonClass } from "./buttonStyles";
 
 /** Header for every logged-in page: home link, who is logged in, Log out. */
 export function AppLayout() {
@@ -22,18 +23,18 @@ export function AppLayout() {
 
   return (
     <>
-      <header className="border-b border-gray-200">
+      <header className="border-b border-line">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-8 py-3">
-          <Link to="/properties" className="font-semibold text-gray-900">
+          <Link to="/properties" className="font-semibold text-ink">
             Cabins
           </Link>
-          <div className="flex items-center gap-3 text-sm text-gray-700">
+          <div className="flex items-center gap-3 text-sm text-muted">
             <span>{user.full_name}</span>
             <button
               type="button"
               onClick={() => void onLogout()}
               disabled={logout.isPending}
-              className="rounded-md border border-gray-300 px-3 py-1.5 hover:bg-gray-50 disabled:opacity-50"
+              className={buttonClass}
             >
               {logout.isPending ? "Logging out…" : "Log out"}
             </button>

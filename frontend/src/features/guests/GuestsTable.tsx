@@ -2,6 +2,7 @@ import { Link } from "react-router";
 
 import type { Guest } from "../../api/types";
 import { formatTimestamp } from "../../components/formatTimestamp";
+import { listLinkClass } from "../../components/linkStyles";
 import { SortableHeader } from "../../components/SortableHeader";
 import { usePropertyAccess } from "../properties/propertyContext";
 import type { GuestListParams } from "./schemas";
@@ -21,7 +22,7 @@ export function GuestsTable({ guests, sort, onSort, stale }: GuestsTableProps) {
 
   return (
     <table aria-busy={stale} className={`w-full text-left text-sm ${stale ? "opacity-60" : ""}`}>
-      <thead className="border-b border-gray-200 text-gray-600">
+      <thead className="border-b border-line text-muted">
         <tr>
           <SortableHeader label="Name" column="name" sort={sort} onSort={onSort} />
           <th className="py-2 font-medium">Email</th>
@@ -30,14 +31,11 @@ export function GuestsTable({ guests, sort, onSort, stale }: GuestsTableProps) {
           <SortableHeader label="Added" column="created_at" sort={sort} onSort={onSort} />
         </tr>
       </thead>
-      <tbody className="divide-y divide-gray-100">
+      <tbody className="divide-y divide-line">
         {guests.map((guest) => (
           <tr key={guest.id}>
             <td className="py-2">
-              <Link
-                to={`/p/${propertyId}/guests/${guest.id}`}
-                className="text-blue-700 hover:underline"
-              >
+              <Link to={`/p/${propertyId}/guests/${guest.id}`} className={listLinkClass}>
                 {guest.full_name}
               </Link>
             </td>

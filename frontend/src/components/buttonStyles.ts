@@ -1,12 +1,23 @@
-// Tailwind classes shared by the list pages and their forms. Plain styling
-// for now; polish is week 6.
+// Tailwind classes shared by every button, and by links that look like one.
+// Need another colour? Add a style here. Don't append colour classes to these:
+// which one wins would depend on the order of Tailwind's CSS.
 
-export const buttonClass =
-  "rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50";
+const focusOutline =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest";
 
-export const primaryButtonClass =
-  "rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50";
+// inline-flex centres the text of a link too: min-height alone wouldn't.
+const base = `inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 text-sm disabled:opacity-50 ${focusOutline}`;
 
-/** Buttons inside a table row. */
-export const rowButtonClass =
-  "rounded-md border border-gray-300 px-2 py-1 text-sm hover:bg-gray-50 disabled:opacity-50";
+const rowBase = `rounded-md border bg-white px-2 py-1 text-sm hover:bg-gray-50 disabled:opacity-50 ${focusOutline}`;
+
+export const buttonClass = `${base} border border-field bg-white hover:bg-gray-50`;
+
+export const primaryButtonClass = `${base} bg-ember font-medium text-white hover:bg-ember-dark`;
+
+/** The second click of something that can't be undone: "Confirm cancel". */
+export const dangerButtonClass = `${base} border border-red-600 bg-white text-red-700 hover:bg-gray-50`;
+
+/** Buttons inside a table or list row: smaller. */
+export const rowButtonClass = `${rowBase} border-field`;
+
+export const rowDangerButtonClass = `${rowBase} border-red-600 text-red-700`;

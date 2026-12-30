@@ -5,6 +5,7 @@ import { useMyAccess, useProperties } from "../../api/properties";
 import type { PropertyListItem } from "../../api/types";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
+import { textLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
 import { PropertyContext } from "./propertyContext";
 
@@ -41,10 +42,10 @@ function LoadedProperty({ propertyId }: { propertyId: number }) {
     <PropertyContext value={{ ...access.data, propertyId }}>
       <main className="mx-auto max-w-5xl p-8">
         <header className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold text-gray-900">{name ?? "Property"}</h1>
+          <h1 className="text-2xl">{name ?? "Property"}</h1>
           <PropertySwitcher current={propertyId} properties={all} />
         </header>
-        <nav aria-label="Property" className="mt-4 flex gap-4 border-b border-gray-200">
+        <nav aria-label="Property" className="mt-4 flex gap-4 border-b border-line">
           <PropertyNavLink to={`/p/${propertyId}`} end>
             Today
           </PropertyNavLink>
@@ -84,7 +85,7 @@ function PropertySwitcher({
       aria-label="Switch property"
       value={current}
       onChange={(event) => void navigate(`/p/${event.target.value}`)}
-      className="rounded-md border border-gray-300 px-3 py-1.5 text-sm"
+      className="rounded-md border border-field px-3 py-1.5 text-sm"
     >
       {properties.map((p) => (
         <option key={p.id} value={p.id}>
@@ -103,8 +104,8 @@ function PropertyNavLink({ to, end, children }: { to: string; end?: boolean; chi
       className={({ isActive }) =>
         `-mb-px border-b-2 px-1 pb-2 text-sm ${
           isActive
-            ? "border-gray-900 font-medium text-gray-900"
-            : "border-transparent text-gray-600 hover:text-gray-900"
+            ? "border-ink font-medium text-ink"
+            : "border-transparent text-muted hover:text-ink"
         }`
       }
     >
@@ -117,7 +118,7 @@ function PropertyNotFound() {
   return (
     <main className="mx-auto max-w-5xl p-8">
       <EmptyState title="Property not found">
-        <Link to="/properties" className="text-blue-700 underline">
+        <Link to="/properties" className={textLinkClass}>
           Back to your properties
         </Link>
       </EmptyState>

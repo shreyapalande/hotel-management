@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router";
 
 import { useRegister } from "../../api/auth";
 import { showSubmitError } from "../../components/formErrors";
+import { textLinkClass } from "../../components/linkStyles";
 import { TextField } from "../../components/TextField";
 import { AuthFormLayout, SubmitButton } from "./AuthFormLayout";
 import { registerSchema } from "./schemas";
@@ -40,7 +41,7 @@ export function RegisterPage() {
         <>
           Already registered?{" "}
           {/* state passed on, as on the login page: keeps where to go after. */}
-          <Link to="/login" state={location.state} className="text-blue-700 underline">
+          <Link to="/login" state={location.state} className={textLinkClass}>
             Log in
           </Link>
         </>

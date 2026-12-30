@@ -6,6 +6,7 @@ import { Link, useLocation } from "react-router";
 import { useDemoLogin, useLogin } from "../../api/auth";
 import type { Role } from "../../api/types";
 import { showSubmitError } from "../../components/formErrors";
+import { textLinkClass } from "../../components/linkStyles";
 import { TextField } from "../../components/TextField";
 import { DemoLogin } from "../demo/DemoLogin";
 import { AuthFormLayout, SubmitButton } from "./AuthFormLayout";
@@ -59,7 +60,7 @@ export function LoginPage() {
           No account?{" "}
           {/* state passed on: an invitee who registers instead still comes
               back to the page they were sent away from (e.g. /invite#token). */}
-          <Link to="/register" state={location.state} className="text-blue-700 underline">
+          <Link to="/register" state={location.state} className={textLinkClass}>
             Create one
           </Link>
         </>

@@ -2,17 +2,20 @@ import { Link, useLocation, useNavigate } from "react-router";
 
 import { useLogout } from "../../api/auth";
 import { useAcceptInvitation, useInvitationPreview } from "../../api/invitations";
+import { primaryButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
 import { errorMessage } from "../../components/errorMessage";
+import { textLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
+import { errorBoxClass } from "../../components/messageStyles";
 import { useCurrentUser } from "../auth/authContext";
 import { redirectStateFor } from "../auth/redirect";
 import { roleLabel } from "../properties/roles";
 import { invitationErrorMessage } from "./messages";
 
 const backToProperties = (
-  <Link to="/properties" className="text-blue-700 underline">
+  <Link to="/properties" className={textLinkClass}>
     Go to your properties
   </Link>
 );
@@ -72,8 +75,8 @@ function Invitation({ token }: { token: string }) {
 
     return (
       <div className="flex flex-col items-center gap-4 text-center">
-        <h1 className="text-xl font-semibold text-gray-900">This invitation isn't for you</h1>
-        <p className="text-gray-700">
+        <h1 className="text-xl">This invitation isn't for you</h1>
+        <p className="text-ink">
           It was sent to <strong>{invitation.email}</strong>, but you're logged in as{" "}
           <strong>{me.email}</strong>. Log out, then log in or register with the invited address.
         </p>
@@ -81,7 +84,7 @@ function Invitation({ token }: { token: string }) {
           type="button"
           onClick={() => void onLogout()}
           disabled={logout.isPending}
-          className="rounded-md bg-gray-900 px-3 py-2 font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+          className={primaryButtonClass}
         >
           {logout.isPending ? "Logging out…" : "Log out"}
         </button>
@@ -101,11 +104,11 @@ function Invitation({ token }: { token: string }) {
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <h1 className="text-xl font-semibold text-gray-900">
+      <h1 className="text-xl">
         Join {invitation.property_name} as {roleLabel[invitation.role]}
       </h1>
       {accept.error !== null && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className={errorBoxClass}>
           {invitationErrorMessage(accept.error) ?? errorMessage(accept.error)}
         </p>
       )}
@@ -113,7 +116,7 @@ function Invitation({ token }: { token: string }) {
         type="button"
         onClick={() => void onAccept()}
         disabled={accept.isPending}
-        className="rounded-md bg-gray-900 px-3 py-2 font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+        className={primaryButtonClass}
       >
         {accept.isPending ? "Joining…" : "Accept"}
       </button>

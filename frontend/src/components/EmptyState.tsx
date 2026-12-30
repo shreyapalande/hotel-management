@@ -8,8 +8,8 @@ type EmptyStateProps = {
 
 export function EmptyState({ title, children }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-2 p-8 text-center text-gray-600">
-      <h2 className="text-lg font-medium text-gray-900">{title}</h2>
+    <div className="flex flex-col items-center gap-2 p-8 text-center text-muted">
+      <h2 className="text-lg">{title}</h2>
       {children}
     </div>
   );

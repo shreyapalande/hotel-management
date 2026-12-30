@@ -53,13 +53,13 @@ export function GuestStep({ onChoose }: { onChoose: (guestId: number) => void })
       ) : (
         <>
           <ul
-            className={`flex flex-col divide-y divide-gray-200 ${guests.isPlaceholderData ? "opacity-60" : ""}`}
+            className={`flex flex-col divide-y divide-line ${guests.isPlaceholderData ? "opacity-60" : ""}`}
           >
             {guests.data.items.map((guest) => (
               <li key={guest.id} className="flex items-center gap-4 py-2">
                 <div className="flex-1">
-                  <p className="font-medium text-gray-900">{guest.full_name}</p>
-                  <p className="text-sm text-gray-600">
+                  <p className="font-medium text-ink">{guest.full_name}</p>
+                  <p className="text-sm text-muted">
                     {[guest.email, guest.phone].filter(Boolean).join(" · ") || "No contact details"}
                   </p>
                 </div>
@@ -75,7 +75,7 @@ export function GuestStep({ onChoose }: { onChoose: (guestId: number) => void })
             ))}
           </ul>
           {guests.data.total > RESULTS && (
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-muted">
               Showing {RESULTS} of {guests.data.total}. Search to narrow it down.
             </p>
           )}

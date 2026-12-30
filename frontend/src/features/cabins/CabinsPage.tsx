@@ -34,7 +34,7 @@ export function CabinsPage() {
   return (
     <section aria-labelledby="cabins-title">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h2 id="cabins-title" className="text-xl font-semibold text-gray-900">
+        <h2 id="cabins-title" className="text-xl font-normal">
           Cabins
         </h2>
         {newCabinButton}
@@ -49,7 +49,7 @@ export function CabinsPage() {
               const status = cabinListSchema.shape.status.parse(e.target.value);
               setParams({ status });
             }}
-            className="rounded-md border border-gray-300 px-2 py-1"
+            className="rounded-md border border-field px-2 py-1"
           >
             <option value="active">Active</option>
             <option value="archived">Archived</option>
@@ -64,7 +64,7 @@ export function CabinsPage() {
               const value = e.target.value;
               setParams({ has_discount: value === "" ? undefined : value === "true" });
             }}
-            className="rounded-md border border-gray-300 px-2 py-1"
+            className="rounded-md border border-field px-2 py-1"
           >
             <option value="">Any</option>
             <option value="true">Discounted</option>

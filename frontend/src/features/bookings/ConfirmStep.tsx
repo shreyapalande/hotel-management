@@ -10,6 +10,7 @@ import { formatDate } from "../../components/dates";
 import { ErrorState } from "../../components/ErrorState";
 import { errorMessage } from "../../components/errorMessage";
 import { Loading } from "../../components/Loading";
+import { errorBoxClass } from "../../components/messageStyles";
 import { formatMoney } from "../../components/money";
 import { TextAreaField } from "../../components/TextAreaField";
 import { useCurrentUser } from "../auth/authContext";
@@ -195,30 +196,30 @@ function Summary({
   return (
     <div className="flex max-w-lg flex-col gap-4">
       {error !== null && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className={errorBoxClass}>
           {error}
         </p>
       )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-        <dt className="text-gray-600">Guest</dt>
-        <dd className="text-gray-900">{guestName}</dd>
-        <dt className="text-gray-600">Cabin</dt>
-        <dd className="text-gray-900">{cabin.name}</dd>
-        <dt className="text-gray-600">Dates</dt>
-        <dd className="text-gray-900">
+        <dt className="text-muted">Guest</dt>
+        <dd className="text-ink">{guestName}</dd>
+        <dt className="text-muted">Cabin</dt>
+        <dd className="text-ink">{cabin.name}</dd>
+        <dt className="text-muted">Dates</dt>
+        <dd className="text-ink">
           {formatDate(query.check_in)} – {formatDate(query.check_out)} (
           {nights === 1 ? "1 night" : `${nights} nights`})
         </dd>
-        <dt className="text-gray-600">Guests</dt>
-        <dd className="text-gray-900">{query.num_guests}</dd>
-        <dt className="text-gray-600">Cabin price</dt>
-        <dd className="text-gray-900">{formatMoney(cabin_price)}</dd>
-        <dt className="text-gray-600">Breakfast</dt>
-        <dd className="text-gray-900">
+        <dt className="text-muted">Guests</dt>
+        <dd className="text-ink">{query.num_guests}</dd>
+        <dt className="text-muted">Cabin price</dt>
+        <dd className="text-ink">{formatMoney(cabin_price)}</dd>
+        <dt className="text-muted">Breakfast</dt>
+        <dd className="text-ink">
           {query.has_breakfast ? formatMoney(extras_price) : "Not included"}
         </dd>
-        <dt className="font-medium text-gray-900">Total</dt>
-        <dd className="font-medium text-gray-900">{formatMoney(total_price)}</dd>
+        <dt className="font-medium text-ink">Total</dt>
+        <dd className="font-medium text-ink">{formatMoney(total_price)}</dd>
       </dl>
       <TextAreaField
         label="Notes (optional)"

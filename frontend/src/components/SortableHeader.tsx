@@ -28,7 +28,7 @@ export function SortableHeader<C extends string>({
         type="button"
         onClick={() => onSort(next)}
         title={title}
-        className="inline-flex items-center gap-1 hover:text-gray-900"
+        className="inline-flex items-center gap-1 hover:text-ink"
       >
         {label}
         <span aria-hidden="true">

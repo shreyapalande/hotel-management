@@ -33,7 +33,7 @@ export function GuestsPage() {
   return (
     <section aria-labelledby="guests-title">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h2 id="guests-title" className="text-xl font-semibold text-gray-900">
+        <h2 id="guests-title" className="text-xl font-normal">
           Guests
         </h2>
         {newGuestButton}

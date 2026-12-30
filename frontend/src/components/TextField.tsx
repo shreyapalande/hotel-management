@@ -16,7 +16,7 @@ export function TextField({ label, error, id, className, ...inputProps }: TextFi
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={inputId} className="text-sm font-medium text-gray-900">
+      <label htmlFor={inputId} className="text-sm font-medium text-ink">
         {label}
       </label>
       <input
@@ -25,7 +25,7 @@ export function TextField({ label, error, id, className, ...inputProps }: TextFi
         aria-invalid={error !== undefined ? true : undefined}
         aria-describedby={error !== undefined ? errorId : undefined}
         className={`rounded-md border px-3 py-2 ${
-          error !== undefined ? "border-red-600" : "border-gray-300"
+          error !== undefined ? "border-red-600" : "border-field"
         } ${className ?? ""}`}
         {...inputProps}
       />

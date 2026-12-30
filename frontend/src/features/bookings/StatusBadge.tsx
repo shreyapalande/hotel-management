@@ -10,7 +10,7 @@ const COLORS: Record<BookingStatus, string> = {
 
 export function StatusBadge({ status }: { status: BookingStatus }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${COLORS[status]}`}>
+    <span className={`rounded-full px-2 py-0.5 font-sans text-xs font-medium ${COLORS[status]}`}>
       {statusLabel(status)}
     </span>
   );

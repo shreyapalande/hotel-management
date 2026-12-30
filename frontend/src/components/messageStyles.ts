@@ -1,0 +1,6 @@
+/**
+ * An error message. The red box, not only the red text, tells it apart from the
+ * orange links; a link inside it is red too.
+ */
+export const errorBoxClass =
+  "rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800 [&_a]:text-inherit";

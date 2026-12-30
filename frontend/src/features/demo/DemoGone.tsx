@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { textLinkClass } from "../../components/linkStyles";
 import { useCurrentUser } from "../auth/authContext";
 import { usePropertyAccess } from "../properties/propertyContext";
 
@@ -17,7 +18,7 @@ export function DemoGone({ what }: { what: "booking" | "cabin" | "guest" }) {
   return (
     <span>
       The demo was probably reset while you were here, so this {what} is gone.{" "}
-      <Link to={`/p/${propertyId}`} className="font-medium underline">
+      <Link to={`/p/${propertyId}`} className={textLinkClass}>
         Go to Today
       </Link>
     </span>

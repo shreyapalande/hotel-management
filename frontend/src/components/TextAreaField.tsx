@@ -19,7 +19,7 @@ export function TextAreaField({
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={textareaId} className="text-sm font-medium text-gray-900">
+      <label htmlFor={textareaId} className="text-sm font-medium text-ink">
         {label}
       </label>
       <textarea
@@ -27,7 +27,7 @@ export function TextAreaField({
         aria-invalid={error !== undefined ? true : undefined}
         aria-describedby={error !== undefined ? errorId : undefined}
         className={`rounded-md border px-3 py-2 ${
-          error !== undefined ? "border-red-600" : "border-gray-300"
+          error !== undefined ? "border-red-600" : "border-field"
         } ${className ?? ""}`}
         {...textareaProps}
       />

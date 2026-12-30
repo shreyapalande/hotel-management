@@ -50,9 +50,9 @@ export function Modal({ title, onClose, children }: ModalProps) {
         openerRef.current?.focus();
         onClose();
       }}
-      className="m-auto w-full max-w-md rounded-lg p-6 shadow-xl backdrop:bg-black/30"
+      className="m-auto w-full max-w-md rounded-lg p-6 text-ink shadow-xl backdrop:bg-black/30"
     >
-      <h2 id={titleId} className="mb-4 text-lg font-semibold text-gray-900">
+      <h2 id={titleId} className="mb-4 text-lg">
         {title}
       </h2>
       {children(close)}

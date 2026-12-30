@@ -7,7 +7,9 @@ import type { AvailabilityQuery } from "../../api/types";
 import { buttonClass, rowButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
+import { textLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
+import { errorBoxClass } from "../../components/messageStyles";
 import { formatMoney } from "../../components/money";
 import { CabinPhoto } from "../cabins/CabinPhoto";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
@@ -32,7 +34,7 @@ export function CabinStep({ query, onChoose, onChangeDates }: CabinStepProps) {
     if (available.error instanceof ApiError && available.error.status === 422) {
       return (
         <div role="alert" className="flex flex-col items-start gap-3">
-          <p className="text-red-700">{available.error.message}</p>
+          <p className={errorBoxClass}>{available.error.message}</p>
           <button type="button" onClick={onChangeDates} className={buttonClass}>
             Change dates
           </button>
@@ -46,17 +48,17 @@ export function CabinStep({ query, onChoose, onChangeDates }: CabinStepProps) {
   }
 
   return (
-    <ul className="flex flex-col divide-y divide-gray-200">
+    <ul className="flex flex-col divide-y divide-line">
       {available.data.map(({ cabin, nights, extras_price, total_price }) => (
         <li key={cabin.id} className="flex items-center gap-4 py-3">
           <CabinPhoto url={cabin.image_url} name={cabin.name} />
           <div className="flex-1">
-            <p className="font-medium text-gray-900">{cabin.name}</p>
-            <p className="text-sm text-gray-600">Sleeps up to {cabin.max_capacity}</p>
+            <p className="font-medium text-ink">{cabin.name}</p>
+            <p className="text-sm text-muted">Sleeps up to {cabin.max_capacity}</p>
           </div>
           <div className="text-right">
-            <p className="font-medium text-gray-900">{formatMoney(total_price)}</p>
-            <p className="text-sm text-gray-600">
+            <p className="font-medium text-ink">{formatMoney(total_price)}</p>
+            <p className="text-sm text-muted">
               {nights === 1 ? "1 night" : `${nights} nights`}
               {Number(extras_price) > 0 && ", breakfast included"}
             </p>
@@ -89,7 +91,7 @@ function NoFreeCabins({ onChangeDates }: { onChangeDates: () => void }) {
     return (
       <EmptyState title="This property has no cabins yet">
         {canEditCabins && (
-          <Link to={`/p/${propertyId}/cabins`} className="text-blue-700 underline">
+          <Link to={`/p/${propertyId}/cabins`} className={textLinkClass}>
             Add a cabin
           </Link>
         )}

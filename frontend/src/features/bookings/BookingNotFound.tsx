@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { EmptyState } from "../../components/EmptyState";
+import { textLinkClass } from "../../components/linkStyles";
 import { DemoGone } from "../demo/DemoGone";
 import { usePropertyAccess } from "../properties/propertyContext";
 
@@ -17,10 +18,7 @@ export function BookingNotFound() {
 export function BookingsLink() {
   const { propertyId } = usePropertyAccess();
   return (
-    <Link
-      to={`/p/${propertyId}/bookings`}
-      className="mb-4 inline-block text-sm text-blue-700 hover:underline"
-    >
+    <Link to={`/p/${propertyId}/bookings`} className={`mb-4 inline-block text-sm ${textLinkClass}`}>
       ← Bookings
     </Link>
   );

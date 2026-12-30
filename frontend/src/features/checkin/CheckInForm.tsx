@@ -7,6 +7,8 @@ import type { Booking, CheckInQuote } from "../../api/types";
 import { primaryButtonClass } from "../../components/buttonStyles";
 import { formatDate } from "../../components/dates";
 import { errorMessage } from "../../components/errorMessage";
+import { textLinkClass } from "../../components/linkStyles";
+import { errorBoxClass } from "../../components/messageStyles";
 import { formatMoney } from "../../components/money";
 import { usePropertyAccess } from "../properties/propertyContext";
 
@@ -91,7 +93,7 @@ export function CheckInForm({
         setError(
           <>
             {booking.cabin.name} still has a guest. Check them out first.{" "}
-            <Link to={`/p/${propertyId}`} className="underline">
+            <Link to={`/p/${propertyId}`} className={textLinkClass}>
               Go to Today
             </Link>
           </>,
@@ -116,24 +118,24 @@ export function CheckInForm({
   return (
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-        <dt className="text-gray-600">Guest</dt>
-        <dd className="text-gray-900">{booking.guest.name}</dd>
-        <dt className="text-gray-600">Cabin</dt>
-        <dd className="text-gray-900">{booking.cabin.name}</dd>
-        <dt className="text-gray-600">Dates</dt>
-        <dd className="text-gray-900">
+        <dt className="text-muted">Guest</dt>
+        <dd className="text-ink">{booking.guest.name}</dd>
+        <dt className="text-muted">Cabin</dt>
+        <dd className="text-ink">{booking.cabin.name}</dd>
+        <dt className="text-muted">Dates</dt>
+        <dd className="text-ink">
           {formatDate(booking.check_in)} – {formatDate(booking.check_out)}
         </dd>
-        <dt className="text-gray-600">Guests</dt>
-        <dd className="text-gray-900">{booking.num_guests}</dd>
+        <dt className="text-muted">Guests</dt>
+        <dd className="text-ink">{booking.num_guests}</dd>
         {quote.total_with_breakfast === null && (
           <>
-            <dt className="text-gray-600">Breakfast</dt>
-            <dd className="text-gray-900">Included</dd>
+            <dt className="text-muted">Breakfast</dt>
+            <dd className="text-ink">Included</dd>
           </>
         )}
-        <dt className="font-medium text-gray-900">Total</dt>
-        <dd className="font-medium text-gray-900">{formatMoney(total)}</dd>
+        <dt className="font-medium text-ink">Total</dt>
+        <dd className="font-medium text-ink">{formatMoney(total)}</dd>
       </dl>
 
       {quote.breakfast_extra !== null && (
@@ -159,7 +161,7 @@ export function CheckInForm({
       </Checkbox>
 
       {error !== null && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className={errorBoxClass}>
           {error}
         </p>
       )}
@@ -189,7 +191,7 @@ function Checkbox({
   children: ReactNode;
 }) {
   return (
-    <label className="flex items-center gap-2 text-sm text-gray-900">
+    <label className="flex items-center gap-2 text-sm text-ink">
       <input
         type="checkbox"
         checked={checked}

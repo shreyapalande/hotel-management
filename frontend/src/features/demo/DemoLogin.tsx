@@ -2,6 +2,8 @@ import { useDemoStatus } from "../../api/auth";
 import type { Role } from "../../api/types";
 import { buttonClass } from "../../components/buttonStyles";
 import { errorMessage } from "../../components/errorMessage";
+import { textLinkClass } from "../../components/linkStyles";
+import { errorBoxClass } from "../../components/messageStyles";
 import { roleLabel } from "../properties/roles";
 
 /** The role a visitor most likely wants to try first. */
@@ -29,13 +31,13 @@ export function DemoLogin({ opening, disabled, error, onChoose }: DemoLoginProps
   if (status.data === undefined && status.isError) {
     // Small and without role="alert": the normal login doesn't need the demo.
     return (
-      <p className="mt-8 border-t border-gray-200 pt-6 text-sm text-gray-600">
+      <p className="mt-8 border-t border-line pt-6 text-sm text-muted">
         Couldn&apos;t check whether the demo is available.{" "}
         <button
           type="button"
           onClick={() => void status.refetch()}
           disabled={status.isFetching}
-          className="underline"
+          className={textLinkClass}
         >
           Try again
         </button>
@@ -48,17 +50,15 @@ export function DemoLogin({ opening, disabled, error, onChoose }: DemoLoginProps
 
   const waking = status.data === undefined;
   return (
-    <section aria-labelledby="demo-title" className="mt-8 border-t border-gray-200 pt-6">
-      <h2 id="demo-title" className="font-medium text-gray-900">
-        Or try the demo, no account needed
-      </h2>
+    <section aria-labelledby="demo-title" className="mt-8 border-t border-line pt-6">
+      <h2 id="demo-title">Or try the demo, no account needed</h2>
       {/* Always there, so screen readers announce it when its text changes. */}
-      <p role="status" className="mt-1 text-sm text-gray-600">
+      <p role="status" className="mt-1 text-sm text-muted">
         {waking && "Waking up the server…"}
         {opening !== null && "Preparing the demo hotel. This can take a few seconds…"}
       </p>
       {error !== null && opening === null && (
-        <p role="alert" className="mt-2 rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className={`mt-2 ${errorBoxClass}`}>
           {errorMessage(error)}
         </p>
       )}
@@ -69,12 +69,14 @@ export function DemoLogin({ opening, disabled, error, onChoose }: DemoLoginProps
             type="button"
             onClick={() => onChoose(role)}
             disabled={waking || disabled || opening !== null}
-            className={`${buttonClass} text-left`}
+            className={buttonClass}
           >
-            <span className="block font-medium text-gray-900">
-              {opening === role ? "Opening the demo…" : `Try as ${roleLabel[role]}`}
-            </span>{" "}
-            <span className="block text-gray-600">{does}</span>
+            <span className="w-full text-left">
+              <span className="block font-medium">
+                {opening === role ? "Opening the demo…" : `Try as ${roleLabel[role]}`}
+              </span>{" "}
+              <span className="block text-muted">{does}</span>
+            </span>
           </button>
         ))}
       </div>

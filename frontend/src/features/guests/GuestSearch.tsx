@@ -65,7 +65,7 @@ export function GuestSearch({ q, onSearch }: GuestSearchProps) {
         onChange={(e) => setText(e.target.value)}
         placeholder="Name, email or phone"
         maxLength={100}
-        className="w-64 rounded-md border border-gray-300 px-2 py-1"
+        className="w-64 rounded-md border border-field px-2 py-1"
       />
     </label>
   );

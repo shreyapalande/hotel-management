@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useCheckOut } from "../../api/bookings";
 import { ApiError } from "../../api/client";
 import type { Booking } from "../../api/types";
-import { buttonClass } from "../../components/buttonStyles";
+import { buttonClass, dangerButtonClass } from "../../components/buttonStyles";
 import { formatDate } from "../../components/dates";
 import { errorMessage } from "../../components/errorMessage";
 import { useCurrentUser } from "../auth/authContext";
@@ -83,7 +83,7 @@ export function CheckOutButton({ booking, today, onProblem, onAsking }: CheckOut
           type="button"
           disabled={checkOut.isPending}
           onClick={() => void confirm()}
-          className={`${buttonClass} border-red-300 text-red-700`}
+          className={dangerButtonClass}
         >
           {checkOut.isPending ? "Checking out…" : "Confirm check-out"}
         </button>

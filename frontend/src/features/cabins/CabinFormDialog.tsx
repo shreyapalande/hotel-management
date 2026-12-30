@@ -6,6 +6,7 @@ import { ApiError } from "../../api/client";
 import type { Cabin, CabinCreate, CabinUpdate } from "../../api/types";
 import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { showSubmitError } from "../../components/formErrors";
+import { errorBoxClass } from "../../components/messageStyles";
 import { Modal } from "../../components/Modal";
 import { TextField } from "../../components/TextField";
 import { DemoGone } from "../demo/DemoGone";
@@ -72,7 +73,7 @@ export function CabinFormDialog({ cabin, onClose }: CabinFormDialogProps) {
       {(close) => (
         <form onSubmit={submit(close)} noValidate className="flex flex-col gap-4">
           {formError !== undefined && (
-            <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+            <p role="alert" className={errorBoxClass}>
               {formError}
               {update.error instanceof ApiError && update.error.status === 404 && (
                 <>

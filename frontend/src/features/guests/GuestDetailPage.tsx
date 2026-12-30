@@ -7,6 +7,7 @@ import { buttonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
 import { formatTimestamp } from "../../components/formatTimestamp";
+import { textLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
 import { GuestBookings } from "../bookings/GuestBookings";
 import { DemoGone } from "../demo/DemoGone";
@@ -46,7 +47,7 @@ function GuestDetail({ guestId }: { guestId: number }) {
     <section aria-labelledby="guest-title">
       <BackLink />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h2 id="guest-title" className="text-xl font-semibold text-gray-900">
+        <h2 id="guest-title" className="text-xl font-normal">
           {data.full_name}
         </h2>
         {canWrite && (
@@ -74,9 +75,9 @@ function GuestDetail({ guestId }: { guestId: number }) {
 function Detail({ label, value }: { label: string; value: string | null }) {
   return (
     <>
-      <dt className="font-medium text-gray-600">{label}</dt>
+      <dt className="font-medium text-muted">{label}</dt>
       {/* pre-line: notes keep their line breaks. */}
-      <dd className="whitespace-pre-line text-gray-900">{value ?? "—"}</dd>
+      <dd className="whitespace-pre-line text-ink">{value ?? "—"}</dd>
     </>
   );
 }
@@ -94,10 +95,7 @@ function GuestNotFound() {
 function BackLink() {
   const { propertyId } = usePropertyAccess();
   return (
-    <Link
-      to={`/p/${propertyId}/guests`}
-      className="mb-4 inline-block text-sm text-blue-700 hover:underline"
-    >
+    <Link to={`/p/${propertyId}/guests`} className={`mb-4 inline-block text-sm ${textLinkClass}`}>
       ← Guests
     </Link>
   );

@@ -9,7 +9,7 @@ export function TeamPage() {
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <h2 className="mb-4 text-lg font-medium text-gray-900">Team</h2>
+        <h2 className="mb-4 text-lg">Team</h2>
         <MembersTable />
       </section>
       {/* Not even mounted without the permission, so its list query (a 403

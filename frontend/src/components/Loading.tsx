@@ -23,10 +23,10 @@ export function Loading({ label = "Loading…", slowMessage }: LoadingProps) {
 
   return (
     // role="status" makes screen readers announce the text, also when it changes.
-    <div role="status" className="flex flex-col items-center gap-3 p-8 text-gray-600">
+    <div role="status" className="flex flex-col items-center gap-3 p-8 text-muted">
       <span
         aria-hidden="true"
-        className="size-6 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700"
+        className="size-6 animate-spin rounded-full border-2 border-line border-t-muted"
       />
       <p>{label}</p>
       {isSlow && <p className="text-sm">{slowMessage}</p>}

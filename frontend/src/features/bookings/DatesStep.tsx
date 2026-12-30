@@ -91,7 +91,7 @@ export function DatesStep({ initial, onSubmit }: DatesStepProps) {
         error={errors.num_guests?.message}
         {...register("num_guests")}
       />
-      <label className="flex items-center gap-2 text-sm text-gray-900">
+      <label className="flex items-center gap-2 text-sm text-ink">
         <input type="checkbox" {...register("has_breakfast")} />
         Breakfast
       </label>

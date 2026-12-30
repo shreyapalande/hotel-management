@@ -5,6 +5,7 @@ import { availabilityKeys } from "../../api/bookings";
 import type { AvailabilityQuery } from "../../api/types";
 import { formatDate, nightsBetween } from "../../components/dates";
 import { EmptyState } from "../../components/EmptyState";
+import { textLinkClass } from "../../components/linkStyles";
 import { DemoGone } from "../demo/DemoGone";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { currentStep, sameStay, type BookingDraft, type BookingStep } from "./bookingDraft";
@@ -100,7 +101,7 @@ function BookingWizard() {
 
   return (
     <section aria-labelledby="new-booking-title" className="flex flex-col gap-6">
-      <h2 id="new-booking-title" className="text-xl font-semibold text-gray-900">
+      <h2 id="new-booking-title" className="text-xl font-normal">
         New booking
       </h2>
       <StepBar current={step} />
@@ -162,13 +163,7 @@ function StepBar({ current }: { current: BookingStep }) {
         <li
           key={step}
           aria-current={step === current ? "step" : undefined}
-          className={
-            step === current
-              ? "font-medium text-gray-900"
-              : i < index
-                ? "text-gray-600"
-                : "text-gray-400"
-          }
+          className={step === current ? "font-medium" : i < index ? undefined : "text-muted"}
         >
           {i + 1}. {label}
         </li>
@@ -186,14 +181,14 @@ function DraftSummary({
 }) {
   const nights = nightsBetween(draft.check_in!, draft.check_out!);
   return (
-    <p className="flex flex-wrap items-center gap-x-3 text-sm text-gray-700">
+    <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink">
       <span>
         {formatDate(draft.check_in!)} – {formatDate(draft.check_out!)} ·{" "}
         {nights === 1 ? "1 night" : `${nights} nights`} ·{" "}
         {draft.num_guests === 1 ? "1 guest" : `${draft.num_guests} guests`}
         {draft.has_breakfast && " · breakfast"}
       </span>
-      <button type="button" onClick={onChangeDates} className="text-blue-700 underline">
+      <button type="button" onClick={onChangeDates} className={textLinkClass}>
         Change
       </button>
     </p>

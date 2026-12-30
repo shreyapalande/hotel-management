@@ -5,12 +5,14 @@ import { useBooking, useCancelBooking, useToday } from "../../api/bookings";
 import { ApiError } from "../../api/client";
 import { useProperty } from "../../api/properties";
 import type { Booking } from "../../api/types";
-import { buttonClass } from "../../components/buttonStyles";
+import { buttonClass, dangerButtonClass } from "../../components/buttonStyles";
 import { formatDate, nightsBetween } from "../../components/dates";
 import { ErrorState } from "../../components/ErrorState";
 import { errorMessage } from "../../components/errorMessage";
 import { formatHotelTime } from "../../components/formatTimestamp";
+import { listLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
+import { errorBoxClass } from "../../components/messageStyles";
 import { formatMoney } from "../../components/money";
 import { formatTime } from "../../components/times";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
@@ -56,10 +58,7 @@ function BookingDetail({ bookingId }: { bookingId: number }) {
     <section aria-labelledby="booking-title">
       <BookingsLink />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h2
-          id="booking-title"
-          className="flex items-center gap-3 text-xl font-semibold text-gray-900"
-        >
+        <h2 id="booking-title" className="flex items-center gap-3 text-xl font-normal">
           {data.cabin.name}, {formatDate(data.check_in)} – {formatDate(data.check_out)}
           <StatusBadge status={data.status} />
         </h2>
@@ -69,10 +68,7 @@ function BookingDetail({ bookingId }: { bookingId: number }) {
 
       <dl className="grid max-w-xl grid-cols-[8rem_1fr] gap-x-4 gap-y-2 text-sm">
         <Detail label="Guest">
-          <Link
-            to={`/p/${propertyId}/guests/${data.guest.id}`}
-            className="text-blue-700 hover:underline"
-          >
+          <Link to={`/p/${propertyId}/guests/${data.guest.id}`} className={listLinkClass}>
             {data.guest.name}
           </Link>
         </Detail>
@@ -132,7 +128,7 @@ function DeskActions({ booking }: { booking: Booking }) {
   return (
     <div className="mb-4 flex flex-col items-start gap-2">
       {message !== null && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className={errorBoxClass}>
           {message}
         </p>
       )}
@@ -148,7 +144,7 @@ function DeskActions({ booking }: { booking: Booking }) {
         </>
       )}
       {today.data === undefined && today.isError && (
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-muted">
           Couldn&apos;t load the hotel&apos;s date, so check-in and check-out aren&apos;t offered.
         </p>
       )}
@@ -187,7 +183,7 @@ function CancelBooking({ booking, onConflict }: { booking: Booking; onConflict: 
                 onError: onConflict,
               })
             }
-            className={`${buttonClass} border-red-300 text-red-700`}
+            className={dangerButtonClass}
           >
             {cancel.isPending ? "Cancelling…" : "Confirm cancel"}
           </button>
@@ -211,7 +207,7 @@ function CancelBooking({ booking, onConflict }: { booking: Booking; onConflict: 
 
 function CancelError({ error }: { error: unknown }) {
   return (
-    <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+    <p role="alert" className={errorBoxClass}>
       {errorMessage(error)}
     </p>
   );
@@ -224,8 +220,8 @@ function Moment({ label, at, timeZone }: { label: string; at: string | null; tim
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <dt className="font-medium text-gray-600">{label}</dt>
-      <dd className="text-gray-900">{children}</dd>
+      <dt className="font-medium text-muted">{label}</dt>
+      <dd className="text-ink">{children}</dd>
     </>
   );
 }

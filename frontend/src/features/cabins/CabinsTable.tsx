@@ -4,8 +4,10 @@ import { Link } from "react-router";
 import { useArchiveCabin, useRestoreCabin } from "../../api/cabins";
 import { ApiError } from "../../api/client";
 import type { Cabin } from "../../api/types";
-import { rowButtonClass as buttonClass } from "../../components/buttonStyles";
+import { rowButtonClass, rowDangerButtonClass } from "../../components/buttonStyles";
 import { errorMessage } from "../../components/errorMessage";
+import { textLinkClass } from "../../components/linkStyles";
+import { errorBoxClass } from "../../components/messageStyles";
 import { formatMoney } from "../../components/money";
 import { SortableHeader } from "../../components/SortableHeader";
 import { DemoGone } from "../demo/DemoGone";
@@ -37,7 +39,7 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
   return (
     <>
       {actionError !== null && (
-        <p role="alert" className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className={`mb-4 ${errorBoxClass}`}>
           {errorMessage(actionError)}
           {actionError instanceof ApiError && actionError.status === 404 && (
             <>
@@ -52,7 +54,7 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
                 {" "}
                 <Link
                   to={`/p/${propertyId}/bookings?cabin_id=${archive.variables}`}
-                  className="font-medium underline"
+                  className={textLinkClass}
                 >
                   See its bookings
                 </Link>
@@ -61,7 +63,7 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
         </p>
       )}
       <table aria-busy={stale} className={`w-full text-left text-sm ${stale ? "opacity-60" : ""}`}>
-        <thead className="border-b border-gray-200 text-gray-600">
+        <thead className="border-b border-line text-muted">
           <tr>
             <th className="py-2">
               <span className="sr-only">Photo</span>
@@ -81,13 +83,13 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
+        <tbody className="divide-y divide-line">
           {cabins.map((cabin) => {
             const archived = cabin.archived_at !== null;
             const archiving = archive.isPending && archive.variables === cabin.id;
             const restoring = restore.isPending && restore.variables === cabin.id;
             return (
-              <tr key={cabin.id} className={archived ? "text-gray-500" : undefined}>
+              <tr key={cabin.id} className={archived ? "text-muted" : undefined}>
                 <td className="py-2">
                   {/* key: a new photo URL gets a fresh "broken link" state. */}
                   <CabinPhoto key={cabin.image_url ?? ""} url={cabin.image_url} name={cabin.name} />
@@ -109,7 +111,7 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
                           type="button"
                           disabled={restoring}
                           onClick={() => restore.mutate(cabin.id)}
-                          className={buttonClass}
+                          className={rowButtonClass}
                         >
                           {restoring ? "Restoring…" : "Restore"}{" "}
                           <span className="sr-only">{cabin.name}</span>
@@ -124,7 +126,7 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
                                 onSettled: () => setConfirmingArchive(null),
                               })
                             }
-                            className={`${buttonClass} border-red-300 text-red-700`}
+                            className={rowDangerButtonClass}
                           >
                             {archiving ? "Archiving…" : `Confirm archive ${cabin.name}`}
                           </button>
@@ -132,7 +134,7 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
                             type="button"
                             disabled={archiving}
                             onClick={() => setConfirmingArchive(null)}
-                            className={buttonClass}
+                            className={rowButtonClass}
                           >
                             Cancel
                           </button>
@@ -142,14 +144,14 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
                           <button
                             type="button"
                             onClick={() => onEdit(cabin)}
-                            className={buttonClass}
+                            className={rowButtonClass}
                           >
                             Edit <span className="sr-only">{cabin.name}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmingArchive(cabin.id)}
-                            className={buttonClass}
+                            className={rowButtonClass}
                           >
                             Archive <span className="sr-only">{cabin.name}</span>
                           </button>

@@ -9,6 +9,7 @@ import { ErrorState } from "../../components/ErrorState";
 import { Forbidden } from "../../components/Forbidden";
 import { showSubmitError } from "../../components/formErrors";
 import { Loading } from "../../components/Loading";
+import { errorBoxClass } from "../../components/messageStyles";
 import { TextField } from "../../components/TextField";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { TimezoneField } from "../properties/TimezoneField";
@@ -90,12 +91,12 @@ function SettingsForm({ property }: { property: Property }) {
 
   return (
     <section aria-labelledby="settings-title">
-      <h2 id="settings-title" className="mb-4 text-xl font-semibold text-gray-900">
+      <h2 id="settings-title" className="mb-4 text-xl font-normal">
         Settings
       </h2>
       <form onSubmit={onSubmit} noValidate className="flex max-w-sm flex-col gap-4">
         {formError !== undefined && (
-          <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+          <p role="alert" className={errorBoxClass}>
             {formError}
           </p>
         )}
@@ -137,7 +138,7 @@ function SettingsForm({ property }: { property: Property }) {
           error={errors.check_out_time?.message}
           {...register("check_out_time")}
         />
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-muted">
           Existing bookings keep their dates, guests and prices. New limits and prices apply to new
           bookings, and to breakfast added at check-in.
         </p>
@@ -146,7 +147,7 @@ function SettingsForm({ property }: { property: Property }) {
             {isSubmitting ? "Saving…" : "Save"}
           </button>
           {/* Always there, so screen readers announce the text when it appears. */}
-          <p role="status" className="text-sm text-gray-700">
+          <p role="status" className="text-sm text-ink">
             {!isDirty && notice}
           </p>
         </div>

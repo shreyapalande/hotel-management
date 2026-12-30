@@ -5,7 +5,9 @@ import { useToday } from "../../api/bookings";
 import type { Booking } from "../../api/types";
 import { formatDate } from "../../components/dates";
 import { ErrorState } from "../../components/ErrorState";
+import { listLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
+import { errorBoxClass } from "../../components/messageStyles";
 import { alreadyCheckedOut, goneFromDemo } from "../bookings/alreadyCheckedOut";
 import { CheckInLink } from "../bookings/CheckInLink";
 import { CheckOutButton } from "../bookings/CheckOutButton";
@@ -58,7 +60,7 @@ export function TodayPage() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 className="text-xl font-semibold text-gray-900">Today, {formatDate(date)}</h2>
+        <h2 className="text-xl font-normal">Today, {formatDate(date)}</h2>
         {today.isError && (
           <p role="status" className="text-sm text-amber-900">
             Couldn&apos;t refresh. These lists may be out of date.
@@ -66,7 +68,7 @@ export function TodayPage() {
         )}
       </div>
       {messages.map((message) => (
-        <p key={message} role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p key={message} role="alert" className={errorBoxClass}>
           {message}
         </p>
       ))}
@@ -108,13 +110,13 @@ function BookingGroup({ title, empty, bookings, label, action }: BookingGroupPro
   const titleId = useId();
   return (
     <section aria-labelledby={titleId}>
-      <h3 id={titleId} className="border-b border-gray-200 pb-2 font-medium text-gray-900">
+      <h3 id={titleId} className="border-b border-line pb-2">
         {title} ({bookings.length})
       </h3>
       {bookings.length === 0 ? (
-        <p className="py-3 text-sm text-gray-600">{empty}</p>
+        <p className="py-3 text-sm text-muted">{empty}</p>
       ) : (
-        <ul className="divide-y divide-gray-100">
+        <ul className="divide-y divide-line">
           {bookings.map((booking) => (
             <li
               key={booking.id}
@@ -135,11 +137,8 @@ function BookingSummary({ booking, label }: { booking: Booking; label: string | 
   return (
     <div className="flex flex-col gap-1">
       <p className="flex flex-wrap items-center gap-x-2">
-        <span className="font-medium text-gray-900">{booking.cabin.name}</span>
-        <Link
-          to={`/p/${propertyId}/guests/${booking.guest.id}`}
-          className="text-blue-700 hover:underline"
-        >
+        <span className="font-medium text-ink">{booking.cabin.name}</span>
+        <Link to={`/p/${propertyId}/guests/${booking.guest.id}`} className={listLinkClass}>
           {booking.guest.name}
         </Link>
         {label !== null && (
@@ -148,11 +147,8 @@ function BookingSummary({ booking, label }: { booking: Booking; label: string | 
           </span>
         )}
       </p>
-      <p className="text-gray-600">
-        <Link
-          to={`/p/${propertyId}/bookings/${booking.id}`}
-          className="text-blue-700 hover:underline"
-        >
+      <p className="text-muted">
+        <Link to={`/p/${propertyId}/bookings/${booking.id}`} className={listLinkClass}>
           {formatDate(booking.check_in)} – {formatDate(booking.check_out)}
         </Link>
         {" · "}

@@ -2,16 +2,15 @@ import { useState } from "react";
 
 import { useChangeMemberRole, useMembers, useRemoveMember } from "../../api/members";
 import type { Member, Role } from "../../api/types";
+import { rowButtonClass, rowDangerButtonClass } from "../../components/buttonStyles";
 import { ErrorState } from "../../components/ErrorState";
 import { errorMessage } from "../../components/errorMessage";
 import { Loading } from "../../components/Loading";
+import { errorBoxClass } from "../../components/messageStyles";
 import { useCurrentUser } from "../auth/authContext";
 import { RoleBadge } from "../properties/RoleBadge";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { roleLabel } from "../properties/roles";
-
-const buttonClass =
-  "rounded-md border border-gray-300 px-2 py-1 text-sm hover:bg-gray-50 disabled:opacity-50";
 
 export function MembersTable() {
   const { propertyId, assignable_roles } = usePropertyAccess();
@@ -39,12 +38,12 @@ export function MembersTable() {
   return (
     <>
       {actionError !== null && (
-        <p role="alert" className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className={`mb-4 ${errorBoxClass}`}>
           {errorMessage(actionError)}
         </p>
       )}
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-gray-200 text-gray-600">
+        <thead className="border-b border-line text-muted">
           <tr>
             <th className="py-2 font-medium">Name</th>
             <th className="py-2 font-medium">Email</th>
@@ -54,7 +53,7 @@ export function MembersTable() {
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
+        <tbody className="divide-y divide-line">
           {members.data.map((member) => {
             const manageable = canManage(member);
             // This row's change is saving: show the new role, and lock the
@@ -70,9 +69,9 @@ export function MembersTable() {
               <tr key={member.user_id}>
                 <td className="py-2">
                   {member.full_name}
-                  {member.user_id === me.id && <span className="text-gray-500"> (you)</span>}
+                  {member.user_id === me.id && <span className="text-muted"> (you)</span>}
                 </td>
-                <td className="py-2 text-gray-700">{member.email}</td>
+                <td className="py-2 text-muted">{member.email}</td>
                 <td className="py-2">
                   {canChangeRole && manageable ? (
                     <select
@@ -88,7 +87,7 @@ export function MembersTable() {
                           changeRole.mutate({ userId: member.user_id, role });
                         }
                       }}
-                      className="rounded-md border border-gray-300 px-2 py-1 disabled:opacity-50"
+                      className="rounded-md border border-field px-2 py-1 disabled:opacity-50"
                     >
                       {assignable_roles.map((role) => (
                         <option key={role} value={role}>
@@ -113,7 +112,7 @@ export function MembersTable() {
                               onSettled: () => setConfirmingRemove(null),
                             })
                           }
-                          className={`${buttonClass} border-red-300 text-red-700`}
+                          className={rowDangerButtonClass}
                         >
                           {removing ? "Removing…" : `Confirm remove ${member.full_name}`}
                         </button>
@@ -121,7 +120,7 @@ export function MembersTable() {
                           type="button"
                           disabled={removing}
                           onClick={() => setConfirmingRemove(null)}
-                          className={buttonClass}
+                          className={rowButtonClass}
                         >
                           Cancel
                         </button>
@@ -130,7 +129,7 @@ export function MembersTable() {
                       <button
                         type="button"
                         onClick={() => setConfirmingRemove(member.user_id)}
-                        className={buttonClass}
+                        className={rowButtonClass}
                       >
                         Remove <span className="sr-only">{member.full_name}</span>
                       </button>

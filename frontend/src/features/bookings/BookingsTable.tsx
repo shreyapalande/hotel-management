@@ -2,6 +2,7 @@ import { Link } from "react-router";
 
 import type { Booking } from "../../api/types";
 import { formatDate, nightsBetween } from "../../components/dates";
+import { listLinkClass } from "../../components/linkStyles";
 import { formatMoney } from "../../components/money";
 import { SortableHeader } from "../../components/SortableHeader";
 import { usePropertyAccess } from "../properties/propertyContext";
@@ -34,7 +35,7 @@ export function BookingsTable({
 
   return (
     <table aria-busy={stale} className={`w-full text-left text-sm ${stale ? "opacity-60" : ""}`}>
-      <thead className="border-b border-gray-200 text-gray-600">
+      <thead className="border-b border-line text-muted">
         <tr>
           {sortable ? (
             <SortableHeader label="Dates" column="check_in" sort={sort} onSort={onSort} />
@@ -52,23 +53,17 @@ export function BookingsTable({
           )}
         </tr>
       </thead>
-      <tbody className="divide-y divide-gray-100">
+      <tbody className="divide-y divide-line">
         {bookings.map((booking) => (
           <tr key={booking.id}>
             <td className="py-2">
-              <Link
-                to={`/p/${propertyId}/bookings/${booking.id}`}
-                className="text-blue-700 hover:underline"
-              >
+              <Link to={`/p/${propertyId}/bookings/${booking.id}`} className={listLinkClass}>
                 {formatDate(booking.check_in)} – {formatDate(booking.check_out)}
               </Link>
             </td>
             {showGuest && (
               <td className="py-2">
-                <Link
-                  to={`/p/${propertyId}/guests/${booking.guest.id}`}
-                  className="text-blue-700 hover:underline"
-                >
+                <Link to={`/p/${propertyId}/guests/${booking.guest.id}`} className={listLinkClass}>
                   {booking.guest.name}
                 </Link>
               </td>
