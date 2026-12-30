@@ -14,9 +14,9 @@ A new booking shows the free cabins with their final price:
 
 ![Choosing a cabin](docs/images/new-booking.png)
 
-Two people confirm the same cabin at the same time. The left one gets it, the right one is told and picks another:
+Two people confirm the same cabin at the same time, for dates that overlap. The right one gets it, the left one is told and picks another:
 
-![The booking on the left, "Cedar was just booked for these dates" on the right](docs/images/just-booked.png)
+!["Cedar was just booked for these dates" on the left, the booking on the right](docs/images/just-booked.png)
 
 **Built with** FastAPI, SQLAlchemy (async) and PostgreSQL 17; React, TypeScript, TanStack Query and Tailwind. Hosted on Render, Neon and Vercel.
 

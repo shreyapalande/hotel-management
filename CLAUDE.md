@@ -110,7 +110,8 @@ Frontend (run in frontend/):
 - Week 3: properties, roles, team. Done (PR #2).
 - Week 4: cabins and guests. Done (PR #3).
 - Week 5: bookings. Done (PR #4).
-- Week 6: check-in, settings and launch (branch: feat/checkin). In progress.
+- Week 6: check-in, settings and launch. Done (PR #5).
+- Redesign: new look for every page, frontend only (branch: feat/redesign). In progress.
 
 ## Data
 
@@ -167,8 +168,8 @@ Frontend (run in frontend/):
 
 ## Deferred
 
-- Property delete and ownership transfer: week 6. Email sending: phase 3. Deleting guests: phase 2.
-- Check-in / check-out actions: week 6. Editing a booking (cancel and book again instead) and the `booking.edit_price` permission: phase 2.
+- Property delete and ownership transfer: later, not planned yet. Email sending: phase 3. Deleting guests: phase 2.
+- Editing a booking (cancel and book again instead) and the `booking.edit_price` permission: phase 2.
 
 ## Cabins and guests (week 4)
 
