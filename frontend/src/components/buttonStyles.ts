@@ -21,3 +21,9 @@ export const dangerButtonClass = `${base} border border-red-600 bg-white text-re
 export const rowButtonClass = `${rowBase} border-field`;
 
 export const rowDangerButtonClass = `${rowBase} border-red-600 text-red-700`;
+
+/** Focus outline on the forest bars, where the forest one can't be seen. */
+export const onForestFocus =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+
+export const onForestButtonClass = `inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-white/50 px-4 py-2 text-sm text-white hover:bg-forest-light disabled:opacity-50 ${onForestFocus}`;

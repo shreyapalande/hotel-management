@@ -7,6 +7,7 @@ import { ErrorState } from "../../components/ErrorState";
 import { errorMessage } from "../../components/errorMessage";
 import { Loading } from "../../components/Loading";
 import { errorBoxClass } from "../../components/messageStyles";
+import { TableScroll } from "../../components/TableScroll";
 import { useCurrentUser } from "../auth/authContext";
 import { RoleBadge } from "../properties/RoleBadge";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
@@ -42,104 +43,106 @@ export function MembersTable() {
           {errorMessage(actionError)}
         </p>
       )}
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-line text-muted">
-          <tr>
-            <th className="py-2 font-medium">Name</th>
-            <th className="py-2 font-medium">Email</th>
-            <th className="py-2 font-medium">Role</th>
-            <th className="py-2">
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {members.data.map((member) => {
-            const manageable = canManage(member);
-            // This row's change is saving: show the new role, and lock the
-            // picker so a second change can't race the first.
-            const pendingRole =
-              changeRole.isPending && changeRole.variables.userId === member.user_id
-                ? changeRole.variables.role
-                : undefined;
-            const saving = pendingRole !== undefined;
-            const removing = removeMember.isPending && removeMember.variables === member.user_id;
+      <TableScroll>
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line text-muted">
+            <tr>
+              <th className="py-2 font-medium">Name</th>
+              <th className="py-2 font-medium">Email</th>
+              <th className="py-2 font-medium">Role</th>
+              <th className="py-2">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {members.data.map((member) => {
+              const manageable = canManage(member);
+              // This row's change is saving: show the new role, and lock the
+              // picker so a second change can't race the first.
+              const pendingRole =
+                changeRole.isPending && changeRole.variables.userId === member.user_id
+                  ? changeRole.variables.role
+                  : undefined;
+              const saving = pendingRole !== undefined;
+              const removing = removeMember.isPending && removeMember.variables === member.user_id;
 
-            return (
-              <tr key={member.user_id}>
-                <td className="py-2">
-                  {member.full_name}
-                  {member.user_id === me.id && <span className="text-muted"> (you)</span>}
-                </td>
-                <td className="py-2 text-muted">{member.email}</td>
-                <td className="py-2">
-                  {canChangeRole && manageable ? (
-                    <select
-                      aria-label={`Role of ${member.full_name}`}
-                      value={pendingRole ?? member.role}
-                      disabled={saving}
-                      onChange={(event) => {
-                        // Looked up rather than cast: only a role offered here can be sent.
-                        const role: Role | undefined = assignable_roles.find(
-                          (r) => r === event.target.value,
-                        );
-                        if (role !== undefined) {
-                          changeRole.mutate({ userId: member.user_id, role });
-                        }
-                      }}
-                      className="rounded-md border border-field px-2 py-1 disabled:opacity-50"
-                    >
-                      {assignable_roles.map((role) => (
-                        <option key={role} value={role}>
-                          {roleLabel[role]}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <RoleBadge role={member.role} />
-                  )}
-                </td>
-                <td className="py-2 text-right">
-                  {canRemove &&
-                    manageable &&
-                    (confirmingRemove === member.user_id ? (
-                      <span className="inline-flex gap-2">
-                        <button
-                          type="button"
-                          disabled={removing}
-                          onClick={() =>
-                            removeMember.mutate(member.user_id, {
-                              onSettled: () => setConfirmingRemove(null),
-                            })
+              return (
+                <tr key={member.user_id}>
+                  <td className="py-2">
+                    {member.full_name}
+                    {member.user_id === me.id && <span className="text-muted"> (you)</span>}
+                  </td>
+                  <td className="py-2 text-muted">{member.email}</td>
+                  <td className="py-2">
+                    {canChangeRole && manageable ? (
+                      <select
+                        aria-label={`Role of ${member.full_name}`}
+                        value={pendingRole ?? member.role}
+                        disabled={saving}
+                        onChange={(event) => {
+                          // Looked up rather than cast: only a role offered here can be sent.
+                          const role: Role | undefined = assignable_roles.find(
+                            (r) => r === event.target.value,
+                          );
+                          if (role !== undefined) {
+                            changeRole.mutate({ userId: member.user_id, role });
                           }
-                          className={rowDangerButtonClass}
-                        >
-                          {removing ? "Removing…" : `Confirm remove ${member.full_name}`}
-                        </button>
+                        }}
+                        className="rounded-md border border-field px-2 py-1 disabled:opacity-50"
+                      >
+                        {assignable_roles.map((role) => (
+                          <option key={role} value={role}>
+                            {roleLabel[role]}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <RoleBadge role={member.role} />
+                    )}
+                  </td>
+                  <td className="py-2 text-right">
+                    {canRemove &&
+                      manageable &&
+                      (confirmingRemove === member.user_id ? (
+                        <span className="inline-flex gap-2">
+                          <button
+                            type="button"
+                            disabled={removing}
+                            onClick={() =>
+                              removeMember.mutate(member.user_id, {
+                                onSettled: () => setConfirmingRemove(null),
+                              })
+                            }
+                            className={rowDangerButtonClass}
+                          >
+                            {removing ? "Removing…" : `Confirm remove ${member.full_name}`}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={removing}
+                            onClick={() => setConfirmingRemove(null)}
+                            className={rowButtonClass}
+                          >
+                            Cancel
+                          </button>
+                        </span>
+                      ) : (
                         <button
                           type="button"
-                          disabled={removing}
-                          onClick={() => setConfirmingRemove(null)}
+                          onClick={() => setConfirmingRemove(member.user_id)}
                           className={rowButtonClass}
                         >
-                          Cancel
+                          Remove <span className="sr-only">{member.full_name}</span>
                         </button>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmingRemove(member.user_id)}
-                        className={rowButtonClass}
-                      >
-                        Remove <span className="sr-only">{member.full_name}</span>
-                      </button>
-                    ))}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                      ))}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </TableScroll>
     </>
   );
 }

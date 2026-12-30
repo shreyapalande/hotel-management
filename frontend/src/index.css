@@ -47,6 +47,7 @@
   --font-serif: "Newsreader", Georgia, serif;
 
   --color-forest: #17342b; /* sidebar, Check in, focus outline */
+  --color-forest-light: #28493e; /* the current page in the sidebar */
   --color-ink: #18231f; /* text */
   --color-muted: #59665f; /* secondary text */
   --color-line: #dde3df; /* dividers and tables */
@@ -61,6 +62,29 @@
 }
 
 @layer base {
+  /* The one place for these two heights: DemoBanner and PropertyLayout read them.
+     Without a banner, and on phones, where it scrolls away, there's nothing to
+     leave room for. */
+  :root {
+    --banner-height: 0rem;
+    --phone-nav-height: 3.5rem;
+
+    @variant lg {
+      &:has([data-demo-banner]) {
+        --banner-height: 2.25rem;
+      }
+    }
+  }
+
+  /* A focused field scrolls to where the pinned banner or nav doesn't hide it. */
+  html {
+    scroll-padding-top: var(--banner-height);
+
+    @variant max-lg {
+      scroll-padding-bottom: calc(var(--phone-nav-height) + 1rem);
+    }
+  }
+
   body {
     @apply text-ink;
   }

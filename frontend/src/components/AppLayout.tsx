@@ -1,43 +1,21 @@
-import { Link, Outlet, useNavigate } from "react-router";
+import { Outlet } from "react-router";
 
-import { useLogout } from "../api/auth";
 import { useCurrentUser } from "../features/auth/authContext";
-import { buttonClass } from "./buttonStyles";
+import { HomeLink } from "./HomeLink";
+import { LogoutButton } from "./LogoutButton";
 
-/** Header for every logged-in page: home link, who is logged in, Log out. */
+/** The top bar of logged-in pages outside a hotel. Hotel pages have PropertyLayout. */
 export function AppLayout() {
   const user = useCurrentUser();
-  const logout = useLogout();
-  const navigate = useNavigate();
-
-  async function onLogout() {
-    try {
-      await logout.mutateAsync();
-    } catch {
-      // The session is forgotten locally even when the request fails.
-    }
-    // No `from`: the next person to log in on this browser must not land on
-    // this user's page (it would only say "Property not found" for them).
-    void navigate("/login", { replace: true });
-  }
 
   return (
     <>
-      <header className="border-b border-line">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-8 py-3">
-          <Link to="/properties" className="font-semibold text-ink">
-            Cabins
-          </Link>
-          <div className="flex items-center gap-3 text-sm text-muted">
-            <span>{user.full_name}</span>
-            <button
-              type="button"
-              onClick={() => void onLogout()}
-              disabled={logout.isPending}
-              className={buttonClass}
-            >
-              {logout.isPending ? "Logging out…" : "Log out"}
-            </button>
+      <header className="bg-forest text-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-1.5 sm:px-8">
+          <HomeLink />
+          <div className="flex min-w-0 items-center gap-3 text-sm">
+            <span className="truncate">{user.full_name}</span>
+            <LogoutButton />
           </div>
         </div>
       </header>

@@ -28,21 +28,21 @@ function App() {
       <DemoBanner />
       <Routes>
         <Route element={<RequireAuth />}>
+          <Route path="p/:pid" element={<PropertyLayout />}>
+            <Route index element={<TodayPage />} />
+            <Route path="cabins" element={<CabinsPage />} />
+            <Route path="guests" element={<GuestsPage />} />
+            <Route path="guests/:guestId" element={<GuestDetailPage />} />
+            <Route path="bookings" element={<BookingsPage />} />
+            <Route path="bookings/new" element={<NewBookingPage />} />
+            <Route path="bookings/:bookingId" element={<BookingDetailPage />} />
+            <Route path="checkin/:bookingId" element={<CheckInPage />} />
+            <Route path="members" element={<TeamPage />} />
+            <Route path="settings" element={<SettingsPage />} />
+          </Route>
           <Route element={<AppLayout />}>
             <Route index element={<Navigate to="/properties" replace />} />
             <Route path="properties" element={<PropertiesPage />} />
-            <Route path="p/:pid" element={<PropertyLayout />}>
-              <Route index element={<TodayPage />} />
-              <Route path="cabins" element={<CabinsPage />} />
-              <Route path="guests" element={<GuestsPage />} />
-              <Route path="guests/:guestId" element={<GuestDetailPage />} />
-              <Route path="bookings" element={<BookingsPage />} />
-              <Route path="bookings/new" element={<NewBookingPage />} />
-              <Route path="bookings/:bookingId" element={<BookingDetailPage />} />
-              <Route path="checkin/:bookingId" element={<CheckInPage />} />
-              <Route path="members" element={<TeamPage />} />
-              <Route path="settings" element={<SettingsPage />} />
-            </Route>
             {/* Behind RequireAuth: a logged-out invitee goes to /login and comes
               back here, hash (the token) included. */}
             <Route path="invite" element={<AcceptInvitePage />} />

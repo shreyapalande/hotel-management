@@ -1,0 +1,86 @@
+import type { ReactNode } from "react";
+
+// Drawn by hand on a 24 x 24 grid, in the colour of the text around them.
+// Always next to a text label, so screen readers skip them.
+
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-5 shrink-0"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** The app's own mark: an A-frame cabin. */
+export function CabinMarkIcon() {
+  return (
+    <Icon>
+      <path d="M12 3 3 20h18L12 3Z" />
+      <path d="M9.5 20v-5h5v5" />
+    </Icon>
+  );
+}
+
+export function TodayIcon() {
+  return (
+    <Icon>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
+    </Icon>
+  );
+}
+
+export function BookingsIcon() {
+  return (
+    <Icon>
+      <rect x="4" y="5" width="16" height="15" rx="2" />
+      <path d="M4 10h16M8 3v4M16 3v4" />
+    </Icon>
+  );
+}
+
+export function CabinsIcon() {
+  return (
+    <Icon>
+      <path d="m3 11 9-7 9 7" />
+      <path d="M5.5 9.5V20h13V9.5M10 20v-6h4v6" />
+    </Icon>
+  );
+}
+
+export function GuestsIcon() {
+  return (
+    <Icon>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+    </Icon>
+  );
+}
+
+export function TeamIcon() {
+  return (
+    <Icon>
+      <circle cx="9" cy="8.5" r="3.5" />
+      <path d="M2.5 19.5a6.5 6.5 0 0 1 13 0M16 5.3a3.5 3.5 0 0 1 0 6.4M18.5 14.5a6.5 6.5 0 0 1 3 5" />
+    </Icon>
+  );
+}
+
+export function SettingsIcon() {
+  return (
+    <Icon>
+      <path d="M4 8h8M18 8h2M4 16h2M12 16h8" />
+      <circle cx="15" cy="8" r="3" />
+      <circle cx="9" cy="16" r="3" />
+    </Icon>
+  );
+}
