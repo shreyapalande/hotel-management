@@ -84,3 +84,30 @@ export function SettingsIcon() {
     </Icon>
   );
 }
+
+/** An arrow going in through a door. */
+export function ArrivalsIcon() {
+  return (
+    <Icon>
+      <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M4 12h11M11 8l4 4-4 4" />
+    </Icon>
+  );
+}
+
+/** An arrow going out through a door. */
+export function DeparturesIcon() {
+  return (
+    <Icon>
+      <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M9 12h11M16 8l4 4-4 4" />
+    </Icon>
+  );
+}
+
+/** A moon: guests who stay another night. */
+export function StayingIcon() {
+  return (
+    <Icon>
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />
+    </Icon>
+  );
+}

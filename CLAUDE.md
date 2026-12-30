@@ -150,6 +150,8 @@ Frontend (run in frontend/):
 - Headings get Newsreader from a base rule: no weight class on them, except `font-normal` on an h2 that is the page's title. Fonts are self-hosted in src/assets/fonts, with their OFL licences.
 - `AppLayout` (top bar) and `PropertyLayout` (hotel pages) are sibling routes that share `HomeLink` and `LogoutButton`. `PropertyFrame` renders nav, hotel name, switcher and Log out once each and moves them with CSS: sidebar from lg (1024px), top bar and bottom nav below. No transform, filter, backdrop-filter or contain on its header: the phone nav inside is position: fixed.
 - `--banner-height` and `--phone-nav-height` are set only in src/index.css. Every table goes in `<TableScroll>`.
+- `main` on hotel pages is a grid (margin, content up to 1200px, margin): a page's root element lands in the middle; `data-full-width` plus `col-span-full` spans all three (the picture on Today).
+- Today picks its own button colours through `className` on `CheckInLink` and `CheckOutButton` (only the first "Check out", not the two answers). Its headings read "Arrivals (3)": the visible count is aria-hidden.
 
 ## Test rules
 

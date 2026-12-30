@@ -14,6 +14,12 @@ export const buttonClass = `${base} border border-field bg-white hover:bg-gray-5
 
 export const primaryButtonClass = `${base} bg-ember font-medium text-white hover:bg-ember-dark`;
 
+/** Check in on the Today page. */
+export const forestButtonClass = `${base} bg-forest font-medium text-white hover:bg-forest-light`;
+
+/** Check out of a guest who leaves today, on the Today page. */
+export const emberOutlineButtonClass = `${base} border border-ember bg-white text-ember-dark hover:bg-gray-50`;
+
 /** The second click of something that can't be undone: "Confirm cancel". */
 export const dangerButtonClass = `${base} border border-red-600 bg-white text-red-700 hover:bg-gray-50`;
 

@@ -110,7 +110,10 @@ function PropertyFrame({ hotel, nav, children }: PropertyFrameProps) {
           <LogoutButton />
         </div>
       </header>
-      <main className="mx-auto w-full max-w-300 min-w-0 px-8 pt-8 pb-[calc(var(--phone-nav-height)+2rem)] lg:flex-1 lg:pb-8">
+      {/* Margin, content, margin. A child with data-full-width spans all three, e.g. the
+          picture on Today. minmax(0, ...): a wide table then scrolls inside
+          TableScroll; without the 0 it would stretch the column and the page. */}
+      <main className="grid min-w-0 grid-cols-[minmax(2rem,1fr)_minmax(0,1200px)_minmax(2rem,1fr)] pt-8 pb-[calc(var(--phone-nav-height)+2rem)] lg:flex-1 lg:pb-8 [&>:not([data-full-width])]:col-start-2">
         {children}
       </main>
     </div>
