@@ -5,6 +5,7 @@ import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
 import { pageTitleClass } from "../../components/headingStyles";
+import { PlusIcon } from "../../components/icons";
 import { Loading } from "../../components/Loading";
 import { lastPage } from "../../components/paging";
 import { Pagination } from "../../components/Pagination";
@@ -27,6 +28,7 @@ export function GuestsPage() {
 
   const newGuestButton = canWrite && (
     <button type="button" onClick={() => setCreating(true)} className={primaryButtonClass}>
+      <PlusIcon />
       New guest
     </button>
   );

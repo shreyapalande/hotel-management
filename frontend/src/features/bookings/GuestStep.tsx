@@ -4,6 +4,7 @@ import { useGuests } from "../../api/guests";
 import { buttonClass, primaryButtonClass, rowButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
+import { PlusIcon } from "../../components/icons";
 import { Loading } from "../../components/Loading";
 import { GuestFormDialog } from "../guests/GuestFormDialog";
 import { GuestSearch } from "../guests/GuestSearch";
@@ -25,13 +26,14 @@ export function GuestStep({ onChoose }: { onChoose: (guestId: number) => void })
 
   const newGuestButton = canCreate && (
     <button type="button" onClick={() => setCreating(true)} className={primaryButtonClass}>
+      <PlusIcon />
       New guest
     </button>
   );
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <GuestSearch q={q} onSearch={setQ} />
         {newGuestButton}
       </div>

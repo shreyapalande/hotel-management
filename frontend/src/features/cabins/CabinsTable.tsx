@@ -68,21 +68,28 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
           aria-busy={stale}
           className={`w-full text-left text-sm ${stale ? "opacity-60" : ""}`}
         >
-          <thead className="border-b border-line text-muted">
+          <thead className="border-b border-forest text-muted">
             <tr>
               <th className="py-2">
                 <span className="sr-only">Photo</span>
               </th>
               <SortableHeader label="Name" column="name" sort={sort} onSort={onSort} />
-              <SortableHeader label="Capacity" column="capacity" sort={sort} onSort={onSort} />
               <SortableHeader
                 label="Price"
                 column="price"
                 sort={sort}
                 onSort={onSort}
                 title="Sorted by what the guest pays: price minus discount"
+                alignRight
               />
-              <th className="py-2 font-medium">Discount</th>
+              <th className="py-2 text-right font-medium">Discount</th>
+              <SortableHeader
+                label="Capacity"
+                column="capacity"
+                sort={sort}
+                onSort={onSort}
+                alignRight
+              />
               <th className="py-2">
                 <span className="sr-only">Actions</span>
               </th>
@@ -102,11 +109,13 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
                     {cabin.name}
                     {archived && <span className="ml-2 text-xs">(archived)</span>}
                   </td>
-                  <td className="py-2">{cabin.max_capacity}</td>
-                  <td className="py-2">{formatMoney(cabin.regular_price)}</td>
-                  <td className="py-2">
+                  <td className="py-2 text-right tabular-nums">
+                    {formatMoney(cabin.regular_price)}
+                  </td>
+                  <td className="py-2 text-right tabular-nums">
                     {Number(cabin.discount) > 0 ? formatMoney(cabin.discount) : "—"}
                   </td>
+                  <td className="py-2 text-right tabular-nums">{cabin.max_capacity}</td>
                   <td className="py-2 text-right">
                     {canWrite && (
                       <span className="inline-flex gap-2">

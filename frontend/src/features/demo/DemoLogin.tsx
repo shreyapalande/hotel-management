@@ -2,6 +2,7 @@ import { useDemoStatus } from "../../api/auth";
 import type { Role } from "../../api/types";
 import { listRowButtonClass } from "../../components/buttonStyles";
 import { errorMessage } from "../../components/errorMessage";
+import { sectionTitleClass } from "../../components/headingStyles";
 import { ForwardIcon } from "../../components/icons";
 import { textLinkClass } from "../../components/linkStyles";
 import { SlowMessage } from "../../components/Loading";
@@ -54,7 +55,7 @@ export function DemoLogin({ opening, disabled, error, onChoose }: DemoLoginProps
   const waking = status.data === undefined;
   return (
     <section aria-labelledby="demo-title" className="mt-8 border-t border-line pt-6">
-      <h2 id="demo-title" className="text-lg">
+      <h2 id="demo-title" className={sectionTitleClass}>
         Or try the demo, no account needed
       </h2>
       {/* Always there, so screen readers announce it when its text changes. One line

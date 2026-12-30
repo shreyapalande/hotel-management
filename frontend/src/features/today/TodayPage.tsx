@@ -16,7 +16,7 @@ import { pageTitleClass } from "../../components/headingStyles";
 import { ArrivalsIcon, DeparturesIcon, PlusIcon, StayingIcon } from "../../components/icons";
 import { mutedLinkClass, nameLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
-import { errorBoxClass } from "../../components/messageStyles";
+import { errorBoxClass, warningTextClass } from "../../components/messageStyles";
 import { alreadyCheckedOut, goneFromDemo } from "../bookings/alreadyCheckedOut";
 import { CheckInLink } from "../bookings/CheckInLink";
 import { CheckOutButton } from "../bookings/CheckOutButton";
@@ -97,7 +97,7 @@ function TodayLists() {
           )}
         </div>
         {today.isError && (
-          <p role="status" className="text-sm text-amber-900">
+          <p role="status" className={warningTextClass}>
             Couldn&apos;t refresh. These lists may be out of date.
           </p>
         )}

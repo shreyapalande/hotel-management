@@ -7,8 +7,7 @@ import { ApiError } from "../../api/client";
 import type { Guest, GuestCreate, GuestUpdate } from "../../api/types";
 import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { showSubmitError } from "../../components/formErrors";
-import { errorBoxClass } from "../../components/messageStyles";
-import { Modal } from "../../components/Modal";
+import { DialogActions, Modal } from "../../components/Modal";
 import { TextAreaField } from "../../components/TextAreaField";
 import { TextField } from "../../components/TextField";
 import { DemoGone } from "../demo/DemoGone";
@@ -73,7 +72,13 @@ export function GuestFormDialog({ guest, onClose, onCreated }: GuestFormDialogPr
         }
         close();
       } catch (error) {
-        showSubmitError(error, setError, FIELDS, { GUEST_EMAIL_TAKEN: "email" });
+        showSubmitError(
+          error,
+          setError,
+          FIELDS,
+          { GUEST_EMAIL_TAKEN: "email" },
+          { focusField: true },
+        );
       }
     });
 
@@ -83,16 +88,6 @@ export function GuestFormDialog({ guest, onClose, onCreated }: GuestFormDialogPr
     <Modal title={guest === null ? "New guest" : `Edit ${guest.full_name}`} onClose={onClose}>
       {(close) => (
         <form onSubmit={submit(close)} noValidate className="flex flex-col gap-4">
-          {formError !== undefined && (
-            <p role="alert" className={errorBoxClass}>
-              {formError}
-              {update.error instanceof ApiError && update.error.status === 404 && (
-                <>
-                  . <DemoGone what="guest" />
-                </>
-              )}
-            </p>
-          )}
           <TextField
             label="Full name"
             autoComplete="off"
@@ -125,14 +120,27 @@ export function GuestFormDialog({ guest, onClose, onCreated }: GuestFormDialogPr
             error={errors.notes?.message}
             {...register("notes")}
           />
-          <div className="flex justify-end gap-2">
+          <DialogActions
+            error={
+              formError !== undefined && (
+                <>
+                  {formError}
+                  {update.error instanceof ApiError && update.error.status === 404 && (
+                    <>
+                      . <DemoGone what="guest" />
+                    </>
+                  )}
+                </>
+              )
+            }
+          >
             <button type="button" onClick={close} className={buttonClass}>
               Cancel
             </button>
             <button type="submit" disabled={isSubmitting} className={primaryButtonClass}>
               {isSubmitting ? "Saving…" : guest === null ? "Create guest" : "Save"}
             </button>
-          </div>
+          </DialogActions>
         </form>
       )}
     </Modal>

@@ -59,7 +59,7 @@
   /* Heading tints */
   --color-arrivals: #e1eee6;
   --color-departures: #fbe6d8;
-  --color-staying: #f0f2f1;
+  --color-staying: #f0f2f1; /* also hovered buttons and the role badge */
 }
 
 @layer base {
@@ -88,6 +88,17 @@
 
   body {
     @apply text-ink;
+  }
+
+  /* Everything the Tab key reaches. Utilities can still change it, e.g. white on forest. */
+  :focus-visible {
+    outline: 2px solid var(--color-forest);
+    outline-offset: 2px;
+  }
+
+  /* Not the browser's blue. */
+  input[type="checkbox"] {
+    accent-color: var(--color-forest);
   }
 
   /* Section and dialog titles. A page's title uses pageTitleClass instead. */

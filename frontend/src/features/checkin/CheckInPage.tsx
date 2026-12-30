@@ -60,7 +60,7 @@ function CheckIn({ bookingId }: { bookingId: number }) {
   }
 
   return (
-    <section aria-labelledby="checkin-title" className="flex max-w-lg flex-col gap-4">
+    <section aria-labelledby="checkin-title" className="flex max-w-lg flex-col gap-6">
       <h2 id="checkin-title" className={pageTitleClass}>
         Check in
       </h2>

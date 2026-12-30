@@ -6,6 +6,7 @@ import type { Booking } from "../../api/types";
 import { buttonClass, dangerButtonClass } from "../../components/buttonStyles";
 import { formatDate } from "../../components/dates";
 import { errorMessage } from "../../components/errorMessage";
+import { warningTextClass } from "../../components/messageStyles";
 import { useCurrentUser } from "../auth/authContext";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { alreadyCheckedOut } from "./alreadyCheckedOut";
@@ -83,7 +84,7 @@ export function CheckOutButton({
   return (
     <div className="flex flex-col items-start gap-2">
       {today < booking.check_out && (
-        <p className="text-sm text-amber-900">
+        <p className={warningTextClass}>
           This guest is booked until {formatDate(booking.check_out)}. The remaining nights will be
           free to book.
         </p>

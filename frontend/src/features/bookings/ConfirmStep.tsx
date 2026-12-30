@@ -7,6 +7,7 @@ import { useGuest } from "../../api/guests";
 import type { AvailabilityItem, AvailabilityQuery, Booking } from "../../api/types";
 import { primaryButtonClass } from "../../components/buttonStyles";
 import { formatDate } from "../../components/dates";
+import { Detail, DetailList } from "../../components/DetailList";
 import { ErrorState } from "../../components/ErrorState";
 import { errorMessage } from "../../components/errorMessage";
 import { Loading } from "../../components/Loading";
@@ -232,27 +233,22 @@ function Summary({
 
   return (
     <div className="flex max-w-lg flex-col gap-6">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-        <dt className="text-muted">Guest</dt>
-        <dd className="text-ink">{guestName}</dd>
-        <dt className="text-muted">Cabin</dt>
-        <dd className="text-ink">{cabin.name}</dd>
-        <dt className="text-muted">Dates</dt>
-        <dd className="text-ink">
+      <DetailList>
+        <Detail label="Guest">{guestName}</Detail>
+        <Detail label="Cabin">{cabin.name}</Detail>
+        <Detail label="Dates">
           {formatDate(query.check_in)} – {formatDate(query.check_out)} (
           {nights === 1 ? "1 night" : `${nights} nights`})
-        </dd>
-        <dt className="text-muted">Guests</dt>
-        <dd className="text-ink">{query.num_guests}</dd>
-        <dt className="text-muted">Cabin price</dt>
-        <dd className="text-ink">{formatMoney(cabin_price)}</dd>
-        <dt className="text-muted">Breakfast</dt>
-        <dd className="text-ink">
+        </Detail>
+        <Detail label="Guests">{query.num_guests}</Detail>
+        <Detail label="Cabin price">{formatMoney(cabin_price)}</Detail>
+        <Detail label="Breakfast">
           {query.has_breakfast ? formatMoney(extras_price) : "Not included"}
-        </dd>
-        <dt className="font-medium text-ink">Total</dt>
-        <dd className="font-medium text-ink">{formatMoney(total_price)}</dd>
-      </dl>
+        </Detail>
+        <Detail label="Total" strong>
+          {formatMoney(total_price)}
+        </Detail>
+      </DetailList>
       <TextAreaField
         label="Notes (optional)"
         rows={3}

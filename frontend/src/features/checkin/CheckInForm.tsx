@@ -4,8 +4,9 @@ import { Link } from "react-router";
 import { useCheckIn } from "../../api/bookings";
 import { ApiError } from "../../api/client";
 import type { Booking, CheckInQuote } from "../../api/types";
-import { primaryButtonClass } from "../../components/buttonStyles";
+import { largePrimaryButtonClass } from "../../components/buttonStyles";
 import { formatDate } from "../../components/dates";
+import { Detail, DetailList } from "../../components/DetailList";
 import { errorMessage } from "../../components/errorMessage";
 import { textLinkClass } from "../../components/linkStyles";
 import { errorBoxClass } from "../../components/messageStyles";
@@ -116,27 +117,19 @@ export function CheckInForm({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-        <dt className="text-muted">Guest</dt>
-        <dd className="text-ink">{booking.guest.name}</dd>
-        <dt className="text-muted">Cabin</dt>
-        <dd className="text-ink">{booking.cabin.name}</dd>
-        <dt className="text-muted">Dates</dt>
-        <dd className="text-ink">
+    <div className="flex flex-col gap-6">
+      <DetailList>
+        <Detail label="Guest">{booking.guest.name}</Detail>
+        <Detail label="Cabin">{booking.cabin.name}</Detail>
+        <Detail label="Dates">
           {formatDate(booking.check_in)} – {formatDate(booking.check_out)}
-        </dd>
-        <dt className="text-muted">Guests</dt>
-        <dd className="text-ink">{booking.num_guests}</dd>
-        {quote.total_with_breakfast === null && (
-          <>
-            <dt className="text-muted">Breakfast</dt>
-            <dd className="text-ink">Included</dd>
-          </>
-        )}
-        <dt className="font-medium text-ink">Total</dt>
-        <dd className="font-medium text-ink">{formatMoney(total)}</dd>
-      </dl>
+        </Detail>
+        <Detail label="Guests">{booking.num_guests}</Detail>
+        {quote.total_with_breakfast === null && <Detail label="Breakfast">Included</Detail>}
+        <Detail label="Total" strong>
+          {formatMoney(total)}
+        </Detail>
+      </DetailList>
 
       {quote.breakfast_extra !== null && (
         <Checkbox
@@ -152,44 +145,60 @@ export function CheckInForm({
           Add breakfast (+{formatMoney(quote.breakfast_extra)})
         </Checkbox>
       )}
-      <Checkbox
+      <PaymentTick
         checked={paid}
         disabled={busy || blocked}
         onChange={(checked) => setPaidAmount(checked ? total : null)}
       >
-        The guest has paid {formatMoney(total)}
-      </Checkbox>
+        The guest has paid <strong className="font-bold">{formatMoney(total)}</strong>
+      </PaymentTick>
 
       {error !== null && (
         <p role="alert" className={errorBoxClass}>
           {error}
         </p>
       )}
-      <div>
-        <button
-          type="button"
-          onClick={() => void submit()}
-          disabled={!paid || busy || blocked}
-          className={primaryButtonClass}
-        >
-          {busy ? "Checking in…" : "Check in"}
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => void submit()}
+        disabled={!paid || busy || blocked}
+        className={largePrimaryButtonClass}
+      >
+        {busy ? "Checking in…" : "Check in"}
+      </button>
     </div>
   );
 }
 
-function Checkbox({
-  checked,
-  disabled,
-  onChange,
-  children,
-}: {
+type TickProps = {
   checked: boolean;
   disabled: boolean;
   onChange: (checked: boolean) => void;
   children: ReactNode;
-}) {
+};
+
+/** The one thing to do before Check in, so it is a large box. The whole box is the label. */
+function PaymentTick({ checked, disabled, onChange, children }: TickProps) {
+  return (
+    <label
+      className={`flex items-center gap-3 rounded-md border-2 p-4 text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-forest has-disabled:opacity-50 ${
+        checked ? "border-forest bg-arrivals" : "border-field bg-white hover:border-forest"
+      }`}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+        // The box around it shows the focus.
+        className="size-6 shrink-0 outline-none"
+      />
+      <span>{children}</span>
+    </label>
+  );
+}
+
+function Checkbox({ checked, disabled, onChange, children }: TickProps) {
   return (
     <label className="flex items-center gap-2 text-sm text-ink">
       <input

@@ -45,11 +45,11 @@ export function MembersTable() {
       )}
       <TableScroll>
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-line text-muted">
+          <thead className="border-b border-forest text-muted">
             <tr>
               <th className="py-2 font-medium">Name</th>
-              <th className="py-2 font-medium">Email</th>
               <th className="py-2 font-medium">Role</th>
+              <th className="py-2 font-medium">Email</th>
               <th className="py-2">
                 <span className="sr-only">Actions</span>
               </th>
@@ -73,7 +73,6 @@ export function MembersTable() {
                     {member.full_name}
                     {member.user_id === me.id && <span className="text-muted"> (you)</span>}
                   </td>
-                  <td className="py-2 text-muted">{member.email}</td>
                   <td className="py-2">
                     {canChangeRole && manageable ? (
                       <select
@@ -101,6 +100,7 @@ export function MembersTable() {
                       <RoleBadge role={member.role} />
                     )}
                   </td>
+                  <td className="py-2">{member.email}</td>
                   <td className="py-2 text-right">
                     {canRemove &&
                       manageable &&

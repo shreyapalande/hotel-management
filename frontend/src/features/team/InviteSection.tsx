@@ -6,8 +6,10 @@ import { useCreateInvitation, useInvitations, useRevokeInvitation } from "../../
 import { buttonClass, primaryButtonClass, rowButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
+import { filterControlClass } from "../../components/fieldStyles";
 import { errorMessage } from "../../components/errorMessage";
 import { showSubmitError } from "../../components/formErrors";
+import { sectionTitleClass } from "../../components/headingStyles";
 import { Loading } from "../../components/Loading";
 import { errorBoxClass } from "../../components/messageStyles";
 import { TextField } from "../../components/TextField";
@@ -24,7 +26,7 @@ export function InviteSection() {
 
   return (
     <section className="flex flex-col gap-6">
-      <h2 className="text-lg">Invite someone</h2>
+      <h2 className={sectionTitleClass}>Invite someone</h2>
       <InviteForm onCreated={setCreated} />
       {created !== null && <InviteLink key={created.link} {...created} />}
       <OpenInvitations />
@@ -83,11 +85,7 @@ function InviteForm({ onCreated }: { onCreated: (c: { email: string; link: strin
         <label htmlFor={roleId} className="text-sm font-medium text-ink">
           Role
         </label>
-        <select
-          id={roleId}
-          className="rounded-md border border-field px-3 py-2"
-          {...register("role")}
-        >
+        <select id={roleId} className={filterControlClass} {...register("role")}>
           {assignable_roles.map((role) => (
             <option key={role} value={role}>
               {roleLabel[role]}
@@ -116,7 +114,7 @@ function InviteLink({ email, link }: { email: string; link: string }) {
   }
 
   return (
-    <div className="flex max-w-xl flex-col gap-2 rounded-md border border-green-200 bg-green-50 p-4 text-sm">
+    <div className="flex max-w-xl flex-col gap-2 rounded-md border border-checked-in bg-arrivals p-4 text-sm">
       <label htmlFor={linkId} className="text-ink">
         Send this link to <strong>{email}</strong>. It's shown only this once.
       </label>
@@ -126,7 +124,7 @@ function InviteLink({ email, link }: { email: string; link: string }) {
           readOnly
           value={link}
           onFocus={(event) => event.target.select()}
-          className="flex-1 rounded-md border border-field bg-white px-2 py-1"
+          className="min-w-0 flex-1 rounded-md border border-field bg-white px-3 py-2"
         />
         <button type="button" onClick={() => void onCopy()} className={buttonClass}>
           {copy === "copied" ? "Copied" : "Copy"}
@@ -155,7 +153,7 @@ function OpenInvitations() {
 
   return (
     <div>
-      <h3 className="mb-2">Open invitations</h3>
+      <h3 className="mb-2 text-lg">Open invitations</h3>
       {revoke.error !== null && (
         <p role="alert" className={`mb-2 ${errorBoxClass}`}>
           {errorMessage(revoke.error)}
@@ -168,8 +166,11 @@ function OpenInvitations() {
           {invitations.data.map((invitation) => {
             const revoking = revoke.isPending && revoke.variables === invitation.id;
             return (
-              <li key={invitation.id} className="flex items-center justify-between gap-4 py-2">
-                <span className="flex items-center gap-2">
+              <li
+                key={invitation.id}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2"
+              >
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 wrap-anywhere">
                   {invitation.email} <RoleBadge role={invitation.role} />
                 </span>
                 <span className="flex items-center gap-3 text-muted">

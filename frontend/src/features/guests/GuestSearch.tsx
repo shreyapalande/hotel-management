@@ -1,5 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
+import { filterControlClass, filterLabelClass } from "../../components/fieldStyles";
+
 type GuestSearchProps = {
   /** The search in the URL; undefined when there is none. */
   q: string | undefined;
@@ -57,7 +59,7 @@ export function GuestSearch({ q, onSearch }: GuestSearchProps) {
   }, [text, urlQ]);
 
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <label className={filterLabelClass}>
       Search
       <input
         type="search"
@@ -65,7 +67,7 @@ export function GuestSearch({ q, onSearch }: GuestSearchProps) {
         onChange={(e) => setText(e.target.value)}
         placeholder="Name, email or phone"
         maxLength={100}
-        className="w-64 rounded-md border border-field px-2 py-1"
+        className={`w-72 max-w-full ${filterControlClass}`}
       />
     </label>
   );

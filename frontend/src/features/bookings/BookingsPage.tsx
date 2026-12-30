@@ -7,6 +7,7 @@ import { ApiError } from "../../api/client";
 import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
+import { filterControlClass, filterLabelClass } from "../../components/fieldStyles";
 import { pageTitleClass } from "../../components/headingStyles";
 import { PlusIcon } from "../../components/icons";
 import { Loading } from "../../components/Loading";
@@ -55,7 +56,7 @@ export function BookingsPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-start gap-4 text-sm">
-        <label className="flex flex-col gap-1 font-medium text-ink">
+        <label className={filterLabelClass}>
           Status
           <select
             value={params.status ?? ""}
@@ -63,7 +64,7 @@ export function BookingsPage() {
               const status = bookingListSchema.shape.status.parse(e.target.value || undefined);
               setParams({ status });
             }}
-            className="rounded-md border border-field px-3 py-2 font-normal"
+            className={filterControlClass}
           >
             <option value="">All</option>
             {STATUSES.map((s) => (

@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 
 import { useProperty, useUpdatePropertySettings } from "../../api/properties";
@@ -8,7 +8,7 @@ import { primaryButtonClass } from "../../components/buttonStyles";
 import { ErrorState } from "../../components/ErrorState";
 import { Forbidden } from "../../components/Forbidden";
 import { showSubmitError } from "../../components/formErrors";
-import { pageTitleClass } from "../../components/headingStyles";
+import { pageTitleClass, sectionTitleClass } from "../../components/headingStyles";
 import { Loading } from "../../components/Loading";
 import { errorBoxClass } from "../../components/messageStyles";
 import { TextField } from "../../components/TextField";
@@ -81,10 +81,13 @@ function SettingsForm({ property }: { property: Property }) {
       reset(saved);
       setNotice("Saved");
     } catch (error) {
-      showSubmitError(error, setError, FIELDS, {
-        INVALID_NIGHTS_RANGE: "max_nights",
-        INVALID_CHECK_TIMES: "check_out_time",
-      });
+      showSubmitError(
+        error,
+        setError,
+        FIELDS,
+        { INVALID_NIGHTS_RANGE: "max_nights", INVALID_CHECK_TIMES: "check_out_time" },
+        { focusField: true },
+      );
     }
   });
 
@@ -92,67 +95,91 @@ function SettingsForm({ property }: { property: Property }) {
 
   return (
     <section aria-labelledby="settings-title">
-      <h2 id="settings-title" className={`mb-4 ${pageTitleClass}`}>
+      <h2 id="settings-title" className={`mb-6 ${pageTitleClass}`}>
         Settings
       </h2>
-      <form onSubmit={onSubmit} noValidate className="flex max-w-sm flex-col gap-4">
-        {formError !== undefined && (
-          <p role="alert" className={errorBoxClass}>
-            {formError}
+      <form onSubmit={onSubmit} noValidate className="flex max-w-xl flex-col gap-8">
+        <SettingsGroup title="Hotel">
+          <TextField label="Name" error={errors.name?.message} {...register("name")} />
+          <TimezoneField error={errors.timezone?.message} {...register("timezone")} />
+        </SettingsGroup>
+        <SettingsGroup title="Stays">
+          <TextField
+            label="Minimum nights"
+            inputMode="numeric"
+            error={errors.min_nights?.message}
+            {...register("min_nights")}
+          />
+          <TextField
+            label="Maximum nights"
+            inputMode="numeric"
+            error={errors.max_nights?.message}
+            {...register("max_nights")}
+          />
+          <TextField
+            label="Most guests per booking"
+            inputMode="numeric"
+            error={errors.max_guests_per_booking?.message}
+            {...register("max_guests_per_booking")}
+          />
+        </SettingsGroup>
+        <SettingsGroup title="Breakfast">
+          <TextField
+            label="Breakfast price per guest per night"
+            inputMode="decimal"
+            error={errors.breakfast_price?.message}
+            {...register("breakfast_price")}
+          />
+        </SettingsGroup>
+        <SettingsGroup title="Times">
+          <TextField
+            label="Check-in from"
+            type="time"
+            error={errors.check_in_time?.message}
+            {...register("check_in_time")}
+          />
+          <TextField
+            label="Check-out by"
+            type="time"
+            error={errors.check_out_time?.message}
+            {...register("check_out_time")}
+          />
+        </SettingsGroup>
+        <div className="flex flex-col gap-4 border-t border-line pt-6">
+          <p className="text-sm text-muted">
+            Existing bookings keep their dates, guests and prices. New limits and prices apply to
+            new bookings, and to breakfast added at check-in.
           </p>
-        )}
-        <TextField label="Name" error={errors.name?.message} {...register("name")} />
-        <TimezoneField error={errors.timezone?.message} {...register("timezone")} />
-        <TextField
-          label="Minimum nights"
-          inputMode="numeric"
-          error={errors.min_nights?.message}
-          {...register("min_nights")}
-        />
-        <TextField
-          label="Maximum nights"
-          inputMode="numeric"
-          error={errors.max_nights?.message}
-          {...register("max_nights")}
-        />
-        <TextField
-          label="Most guests per booking"
-          inputMode="numeric"
-          error={errors.max_guests_per_booking?.message}
-          {...register("max_guests_per_booking")}
-        />
-        <TextField
-          label="Breakfast price per guest per night"
-          inputMode="decimal"
-          error={errors.breakfast_price?.message}
-          {...register("breakfast_price")}
-        />
-        <TextField
-          label="Check-in from"
-          type="time"
-          error={errors.check_in_time?.message}
-          {...register("check_in_time")}
-        />
-        <TextField
-          label="Check-out by"
-          type="time"
-          error={errors.check_out_time?.message}
-          {...register("check_out_time")}
-        />
-        <p className="text-sm text-muted">
-          Existing bookings keep their dates, guests and prices. New limits and prices apply to new
-          bookings, and to breakfast added at check-in.
-        </p>
-        <div className="flex items-center gap-3">
-          <button type="submit" disabled={isSubmitting} className={primaryButtonClass}>
-            {isSubmitting ? "Saving…" : "Save"}
-          </button>
-          {/* Always there, so screen readers announce the text when it appears. */}
-          <p role="status" className="text-sm text-ink">
-            {!isDirty && notice}
-          </p>
+          {/* Next to Save, not above the form: that can be scrolled out of sight. */}
+          {formError !== undefined && (
+            <p role="alert" className={errorBoxClass}>
+              {formError}
+            </p>
+          )}
+          <div className="flex items-center gap-3">
+            <button type="submit" disabled={isSubmitting} className={primaryButtonClass}>
+              {isSubmitting ? "Saving…" : "Save"}
+            </button>
+            {/* Always there, so screen readers announce the text when it appears. */}
+            <p role="status" className="text-sm text-ink">
+              {!isDirty && notice}
+            </p>
+          </div>
         </div>
       </form>
+    </section>
+  );
+}
+
+/** Fields that belong together, two next to each other when there's room. */
+function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className="border-t border-line pt-6">
+      <h3 id={titleId} className={`mb-4 ${sectionTitleClass}`}>
+        {title}
+      </h3>
+      <div className="grid items-start gap-4 sm:grid-cols-2">{children}</div>
     </section>
   );
 }

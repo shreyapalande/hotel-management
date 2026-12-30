@@ -8,6 +8,8 @@ type SortableHeaderProps<C extends string> = {
   title?: string;
   /** For columns of numbers. */
   alignRight?: boolean;
+  /** For a column the narrow table leaves out: its cells need max-sm:hidden too. */
+  hideOnPhones?: boolean;
 };
 
 /**
@@ -21,12 +23,16 @@ export function SortableHeader<C extends string>({
   onSort,
   title,
   alignRight = false,
+  hideOnPhones = false,
 }: SortableHeaderProps<C>) {
   const direction = sort === column ? "ascending" : sort === `-${column}` ? "descending" : "none";
   const next: C | `-${C}` = sort === column ? `-${column}` : column;
 
   return (
-    <th aria-sort={direction} className={`py-2 font-medium ${alignRight ? "text-right" : ""}`}>
+    <th
+      aria-sort={direction}
+      className={`py-2 font-medium ${alignRight ? "text-right" : ""} ${hideOnPhones ? "max-sm:hidden" : ""}`}
+    >
       <button
         type="button"
         onClick={() => onSort(next)}

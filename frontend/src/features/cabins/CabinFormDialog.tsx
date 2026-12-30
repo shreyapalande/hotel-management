@@ -6,8 +6,7 @@ import { ApiError } from "../../api/client";
 import type { Cabin, CabinCreate, CabinUpdate } from "../../api/types";
 import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { showSubmitError } from "../../components/formErrors";
-import { errorBoxClass } from "../../components/messageStyles";
-import { Modal } from "../../components/Modal";
+import { DialogActions, Modal } from "../../components/Modal";
 import { TextField } from "../../components/TextField";
 import { DemoGone } from "../demo/DemoGone";
 import { usePropertyAccess } from "../properties/propertyContext";
@@ -59,10 +58,13 @@ export function CabinFormDialog({ cabin, onClose }: CabinFormDialogProps) {
         }
         close();
       } catch (error) {
-        showSubmitError(error, setError, FIELDS, {
-          CABIN_NAME_TAKEN: "name",
-          DISCOUNT_EXCEEDS_PRICE: "discount",
-        });
+        showSubmitError(
+          error,
+          setError,
+          FIELDS,
+          { CABIN_NAME_TAKEN: "name", DISCOUNT_EXCEEDS_PRICE: "discount" },
+          { focusField: true },
+        );
       }
     });
 
@@ -72,16 +74,6 @@ export function CabinFormDialog({ cabin, onClose }: CabinFormDialogProps) {
     <Modal title={cabin === null ? "New cabin" : `Edit ${cabin.name}`} onClose={onClose}>
       {(close) => (
         <form onSubmit={submit(close)} noValidate className="flex flex-col gap-4">
-          {formError !== undefined && (
-            <p role="alert" className={errorBoxClass}>
-              {formError}
-              {update.error instanceof ApiError && update.error.status === 404 && (
-                <>
-                  . <DemoGone what="cabin" />
-                </>
-              )}
-            </p>
-          )}
           <TextField label="Name" error={errors.name?.message} {...register("name")} />
           <TextField
             label="Capacity"
@@ -108,14 +100,27 @@ export function CabinFormDialog({ cabin, onClose }: CabinFormDialogProps) {
             error={errors.image_url?.message}
             {...register("image_url")}
           />
-          <div className="flex justify-end gap-2">
+          <DialogActions
+            error={
+              formError !== undefined && (
+                <>
+                  {formError}
+                  {update.error instanceof ApiError && update.error.status === 404 && (
+                    <>
+                      . <DemoGone what="cabin" />
+                    </>
+                  )}
+                </>
+              )
+            }
+          >
             <button type="button" onClick={close} className={buttonClass}>
               Cancel
             </button>
             <button type="submit" disabled={isSubmitting} className={primaryButtonClass}>
               {isSubmitting ? "Saving…" : cabin === null ? "Create cabin" : "Save"}
             </button>
-          </div>
+          </DialogActions>
         </form>
       )}
     </Modal>

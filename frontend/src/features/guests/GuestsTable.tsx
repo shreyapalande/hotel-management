@@ -24,13 +24,19 @@ export function GuestsTable({ guests, sort, onSort, stale }: GuestsTableProps) {
   return (
     <TableScroll>
       <table aria-busy={stale} className={`w-full text-left text-sm ${stale ? "opacity-60" : ""}`}>
-        <thead className="border-b border-line text-muted">
+        <thead className="border-b border-forest text-muted">
           <tr>
             <SortableHeader label="Name" column="name" sort={sort} onSort={onSort} />
-            <th className="py-2 font-medium">Email</th>
             <th className="py-2 font-medium">Phone</th>
-            <th className="py-2 font-medium">Nationality</th>
-            <SortableHeader label="Added" column="created_at" sort={sort} onSort={onSort} />
+            <th className="py-2 font-medium">Email</th>
+            <th className="py-2 font-medium max-sm:hidden">Nationality</th>
+            <SortableHeader
+              label="Added"
+              column="created_at"
+              sort={sort}
+              onSort={onSort}
+              hideOnPhones
+            />
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
@@ -41,10 +47,12 @@ export function GuestsTable({ guests, sort, onSort, stale }: GuestsTableProps) {
                   {guest.full_name}
                 </Link>
               </td>
+              <td className="py-2 whitespace-nowrap">{guest.phone ?? "—"}</td>
               <td className="py-2">{guest.email ?? "—"}</td>
-              <td className="py-2">{guest.phone ?? "—"}</td>
-              <td className="py-2">{guest.nationality ?? "—"}</td>
-              <td className="py-2">{formatTimestamp(guest.created_at)}</td>
+              <td className="py-2 max-sm:hidden">{guest.nationality ?? "—"}</td>
+              <td className="py-2 whitespace-nowrap max-sm:hidden">
+                {formatTimestamp(guest.created_at)}
+              </td>
             </tr>
           ))}
         </tbody>

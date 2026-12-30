@@ -1,10 +1,11 @@
 import { Link } from "react-router";
 
 import { useProperties } from "../../api/properties";
+import { listRowButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
-import { pageTitleClass } from "../../components/headingStyles";
-import { listLinkClass } from "../../components/linkStyles";
+import { pageTitleClass, sectionTitleClass } from "../../components/headingStyles";
+import { ForwardIcon } from "../../components/icons";
 import { Loading } from "../../components/Loading";
 import { useCurrentUser } from "../auth/authContext";
 import { CreatePropertyForm } from "./CreatePropertyForm";
@@ -19,7 +20,7 @@ export function PropertiesPage() {
       {/* The backend refuses it too: 403 DEMO_NOT_ALLOWED. */}
       {!is_demo && (
         <section className="mt-10">
-          <h2 className="mb-4 text-lg">Create a property</h2>
+          <h2 className={`mb-4 ${sectionTitleClass}`}>Create a property</h2>
           <CreatePropertyForm />
         </section>
       )}
@@ -50,15 +51,17 @@ function PropertyList() {
     );
   }
   return (
-    <ul className="mt-6 divide-y divide-line rounded-md border border-line">
+    <ul className="mt-6 max-w-2xl divide-y divide-line border-y border-line">
       {properties.data.map((property) => (
         <li key={property.id}>
-          <Link
-            to={`/p/${property.id}`}
-            className="group flex items-center justify-between px-4 py-3 hover:bg-gray-50"
-          >
-            <span className={`${listLinkClass} group-hover:decoration-ember`}>{property.name}</span>
+          <Link to={`/p/${property.id}`} className={listRowButtonClass}>
+            <span className="min-w-0 flex-1 text-base font-bold wrap-anywhere group-hover:underline">
+              {property.name}
+            </span>
             <RoleBadge role={property.role} />
+            <span className="flex text-ember">
+              <ForwardIcon />
+            </span>
           </Link>
         </li>
       ))}

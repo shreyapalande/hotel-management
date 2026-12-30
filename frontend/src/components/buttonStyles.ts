@@ -10,9 +10,10 @@ const unsized = `inline-flex items-center justify-center gap-2 rounded-md px-4 p
 
 const base = `${unsized} min-h-11`;
 
-const rowBase = `rounded-md border bg-white px-2 py-1 text-sm hover:bg-gray-50 disabled:opacity-50 ${focusOutline}`;
+const rowBase = `rounded-md border bg-white px-2 py-1 text-sm hover:bg-staying disabled:opacity-50 ${focusOutline}`;
 
-export const buttonClass = `${base} border border-field bg-white hover:bg-gray-50`;
+// text-ink: in muted text it would take that colour, and look disabled.
+export const buttonClass = `${base} border border-field bg-white text-ink hover:bg-staying`;
 
 const primaryColours = "bg-ember font-medium text-white hover:bg-ember-dark";
 
@@ -28,13 +29,13 @@ export const listRowButtonClass = `group flex min-h-11 w-full items-center gap-4
 export const forestButtonClass = `${base} bg-forest font-medium text-white hover:bg-forest-light`;
 
 /** Check out of a guest who leaves today, on the Today page. */
-export const emberOutlineButtonClass = `${base} border border-ember bg-white text-ember-dark hover:bg-gray-50`;
+export const emberOutlineButtonClass = `${base} border border-ember bg-white text-ember-dark hover:bg-staying`;
 
 /** The second click of something that can't be undone: "Confirm cancel". */
-export const dangerButtonClass = `${base} border border-red-600 bg-white text-red-700 hover:bg-gray-50`;
+export const dangerButtonClass = `${base} border border-red-600 bg-white text-red-700 hover:bg-staying`;
 
 /** Buttons inside a table or list row: smaller. */
-export const rowButtonClass = `${rowBase} border-field`;
+export const rowButtonClass = `${rowBase} border-field text-ink`;
 
 export const rowDangerButtonClass = `${rowBase} border-red-600 text-red-700`;
 

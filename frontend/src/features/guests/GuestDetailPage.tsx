@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { ApiError } from "../../api/client";
 import { useGuest } from "../../api/guests";
 import { buttonClass } from "../../components/buttonStyles";
+import { Detail, DetailList } from "../../components/DetailList";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
 import { formatTimestamp } from "../../components/formatTimestamp";
@@ -58,28 +59,21 @@ function GuestDetail({ guestId }: { guestId: number }) {
         )}
       </div>
 
-      <dl className="grid max-w-xl grid-cols-[8rem_1fr] gap-x-4 gap-y-2 text-sm">
-        <Detail label="Email" value={data.email} />
-        <Detail label="Phone" value={data.phone} />
-        <Detail label="Nationality" value={data.nationality} />
-        <Detail label="Notes" value={data.notes} />
-        <Detail label="Added" value={formatTimestamp(data.created_at)} />
-      </dl>
+      <DetailList>
+        <Detail label="Email">{data.email ?? "—"}</Detail>
+        <Detail label="Phone">{data.phone ?? "—"}</Detail>
+        <Detail label="Nationality">{data.nationality ?? "—"}</Detail>
+        {/* pre-line: notes keep their line breaks. */}
+        <Detail label="Notes">
+          <span className="whitespace-pre-line">{data.notes ?? "—"}</span>
+        </Detail>
+        <Detail label="Added">{formatTimestamp(data.created_at)}</Detail>
+      </DetailList>
 
       <GuestBookings guestId={data.id} />
 
       {editing && <GuestFormDialog key={data.id} guest={data} onClose={() => setEditing(false)} />}
     </section>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: string | null }) {
-  return (
-    <>
-      <dt className="font-medium text-muted">{label}</dt>
-      {/* pre-line: notes keep their line breaks. */}
-      <dd className="whitespace-pre-line text-ink">{value ?? "—"}</dd>
-    </>
   );
 }
 
