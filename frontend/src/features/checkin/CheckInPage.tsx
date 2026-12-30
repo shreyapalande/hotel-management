@@ -11,6 +11,7 @@ import { Forbidden } from "../../components/Forbidden";
 import { pageTitleClass } from "../../components/headingStyles";
 import { textLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
+import { noticeBoxClass } from "../../components/messageStyles";
 import { BookingNotFound } from "../bookings/BookingNotFound";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { CheckInForm } from "./CheckInForm";
@@ -64,7 +65,7 @@ function CheckIn({ bookingId }: { bookingId: number }) {
         Check in
       </h2>
       {notice !== null && (
-        <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+        <p role="alert" className={noticeBoxClass}>
           {notice}
         </p>
       )}

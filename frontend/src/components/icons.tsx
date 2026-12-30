@@ -120,3 +120,19 @@ export function PlusIcon() {
     </Icon>
   );
 }
+
+/** A small red cross, as big as the dots of the other booking statuses. */
+export function CancelledIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 10 10"
+      fill="none"
+      strokeWidth="2"
+      strokeLinecap="round"
+      className="size-2.5 shrink-0 stroke-red-600"
+    >
+      <path d="m1.5 1.5 7 7M8.5 1.5l-7 7" />
+    </svg>
+  );
+}

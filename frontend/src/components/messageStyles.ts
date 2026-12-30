@@ -4,3 +4,7 @@
  */
 export const errorBoxClass =
   "rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800 [&_a]:text-inherit";
+
+/** Something to know before going on, e.g. "Birch was just booked". Not an error. */
+export const noticeBoxClass =
+  "rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900";

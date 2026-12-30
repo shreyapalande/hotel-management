@@ -56,8 +56,8 @@ export function GuestStep({ onChoose }: { onChoose: (guestId: number) => void })
             className={`flex flex-col divide-y divide-line ${guests.isPlaceholderData ? "opacity-60" : ""}`}
           >
             {guests.data.items.map((guest) => (
-              <li key={guest.id} className="flex items-center gap-4 py-2">
-                <div className="flex-1">
+              <li key={guest.id} className="flex items-center gap-4 py-3">
+                <div className="min-w-0 flex-1 wrap-anywhere">
                   <p className="font-medium text-ink">{guest.full_name}</p>
                   <p className="text-sm text-muted">
                     {[guest.email, guest.phone].filter(Boolean).join(" · ") || "No contact details"}

@@ -65,9 +65,10 @@ export function DatesStep({ initial, onSubmit }: DatesStepProps) {
         onSubmit({ ...values, num_guests: Number(values.num_guests) }),
       )}
       noValidate
-      className="flex max-w-md flex-col gap-4"
+      className="flex max-w-md flex-col gap-5"
     >
-      <div className="grid grid-cols-2 gap-4">
+      {/* One column on small phones: the browser's calendar icon would cover the year. */}
+      <div className="grid gap-x-4 gap-y-5 min-[25rem]:grid-cols-2">
         <TextField
           label="Check-in"
           type="date"

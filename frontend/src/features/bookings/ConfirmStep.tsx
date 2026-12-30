@@ -194,7 +194,7 @@ function Summary({
   }
 
   return (
-    <div className="flex max-w-lg flex-col gap-4">
+    <div className="flex max-w-lg flex-col gap-6">
       {error !== null && (
         <p role="alert" className={errorBoxClass}>
           {error}

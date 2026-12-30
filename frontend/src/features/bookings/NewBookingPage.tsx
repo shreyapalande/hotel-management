@@ -7,6 +7,7 @@ import { formatDate, nightsBetween } from "../../components/dates";
 import { EmptyState } from "../../components/EmptyState";
 import { pageTitleClass } from "../../components/headingStyles";
 import { textLinkClass } from "../../components/linkStyles";
+import { noticeBoxClass } from "../../components/messageStyles";
 import { DemoGone } from "../demo/DemoGone";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { currentStep, sameStay, type BookingDraft, type BookingStep } from "./bookingDraft";
@@ -108,7 +109,7 @@ function BookingWizard() {
       <StepBar current={step} />
       {step !== "dates" && <DraftSummary draft={draft} onChangeDates={changeDates} />}
       {notice !== undefined && step !== "dates" && step !== "confirm" && (
-        <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+        <p role="alert" className={noticeBoxClass}>
           {notice} {gone !== undefined && <DemoGone what={gone} />}
         </p>
       )}
@@ -159,12 +160,18 @@ function toQuery(draft: BookingDraft): AvailabilityQuery {
 function StepBar({ current }: { current: BookingStep }) {
   const index = STEPS.findIndex((s) => s.step === current);
   return (
-    <ol className="flex gap-6 text-sm">
+    <ol className="grid grid-cols-4 gap-2 text-sm sm:gap-4">
       {STEPS.map(({ step, label }, i) => (
         <li
           key={step}
           aria-current={step === current ? "step" : undefined}
-          className={step === current ? "font-medium" : i < index ? undefined : "text-muted"}
+          className={`border-t-2 pt-2 ${
+            step === current
+              ? "border-ember font-medium"
+              : i < index
+                ? "border-forest"
+                : "border-line text-muted"
+          }`}
         >
           {i + 1}. {label}
         </li>

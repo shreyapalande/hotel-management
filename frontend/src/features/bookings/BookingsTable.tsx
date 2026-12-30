@@ -37,7 +37,7 @@ export function BookingsTable({
   return (
     <TableScroll>
       <table aria-busy={stale} className={`w-full text-left text-sm ${stale ? "opacity-60" : ""}`}>
-        <thead className="border-b border-line text-muted">
+        <thead className="border-b border-forest text-muted">
           <tr>
             {sortable ? (
               <SortableHeader label="Dates" column="check_in" sort={sort} onSort={onSort} />
@@ -46,19 +46,19 @@ export function BookingsTable({
             )}
             {showGuest && <th className="py-2 font-medium">Guest</th>}
             <th className="py-2 font-medium">Cabin</th>
-            <th className="py-2 font-medium">Nights</th>
+            <th className="py-2 text-right font-medium">Nights</th>
             <th className="py-2 font-medium">Status</th>
             {sortable ? (
-              <SortableHeader label="Total" column="total" sort={sort} onSort={onSort} />
+              <SortableHeader label="Total" column="total" sort={sort} onSort={onSort} alignRight />
             ) : (
-              <th className="py-2 font-medium">Total</th>
+              <th className="py-2 text-right font-medium">Total</th>
             )}
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
           {bookings.map((booking) => (
             <tr key={booking.id}>
-              <td className="py-2">
+              <td className="py-2 whitespace-nowrap">
                 <Link to={`/p/${propertyId}/bookings/${booking.id}`} className={listLinkClass}>
                   {formatDate(booking.check_in)} – {formatDate(booking.check_out)}
                 </Link>
@@ -74,11 +74,13 @@ export function BookingsTable({
                 </td>
               )}
               <td className="py-2">{booking.cabin.name}</td>
-              <td className="py-2">{nightsBetween(booking.check_in, booking.check_out)}</td>
+              <td className="py-2 text-right tabular-nums">
+                {nightsBetween(booking.check_in, booking.check_out)}
+              </td>
               <td className="py-2">
                 <StatusBadge status={booking.status} />
               </td>
-              <td className="py-2">{formatMoney(booking.total_price)}</td>
+              <td className="py-2 text-right tabular-nums">{formatMoney(booking.total_price)}</td>
             </tr>
           ))}
         </tbody>

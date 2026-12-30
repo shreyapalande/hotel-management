@@ -52,6 +52,7 @@
   --color-muted: #59665f; /* secondary text */
   --color-line: #dde3df; /* dividers and tables */
   --color-field: #7d8b84; /* borders of inputs, selects and normal buttons */
+  --color-checked-in: #2f7a5b; /* the dot of a checked-in booking */
   --color-ember: #b9501c; /* main button */
   --color-ember-dark: #a8420f; /* orange text: links */
 

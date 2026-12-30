@@ -96,12 +96,7 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
               return (
                 <tr key={cabin.id} className={archived ? "text-muted" : undefined}>
                   <td className="py-2">
-                    {/* key: a new photo URL gets a fresh "broken link" state. */}
-                    <CabinPhoto
-                      key={cabin.image_url ?? ""}
-                      url={cabin.image_url}
-                      name={cabin.name}
-                    />
+                    <CabinPhoto id={cabin.id} url={cabin.image_url} name={cabin.name} />
                   </td>
                   <td className="py-2">
                     {cabin.name}

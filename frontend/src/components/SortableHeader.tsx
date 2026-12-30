@@ -6,6 +6,8 @@ type SortableHeaderProps<C extends string> = {
   onSort: (next: C | `-${C}`) => void;
   /** Extra explanation, e.g. what "price" sorts by. */
   title?: string;
+  /** For columns of numbers. */
+  alignRight?: boolean;
 };
 
 /**
@@ -18,12 +20,13 @@ export function SortableHeader<C extends string>({
   sort,
   onSort,
   title,
+  alignRight = false,
 }: SortableHeaderProps<C>) {
   const direction = sort === column ? "ascending" : sort === `-${column}` ? "descending" : "none";
   const next: C | `-${C}` = sort === column ? `-${column}` : column;
 
   return (
-    <th aria-sort={direction} className="py-2 font-medium">
+    <th aria-sort={direction} className={`py-2 font-medium ${alignRight ? "text-right" : ""}`}>
       <button
         type="button"
         onClick={() => onSort(next)}
@@ -31,9 +34,9 @@ export function SortableHeader<C extends string>({
         className="inline-flex items-center gap-1 hover:text-ink"
       >
         {label}
-        <span aria-hidden="true">
-          {direction === "ascending" ? "▲" : direction === "descending" ? "▼" : ""}
-        </span>
+        {direction !== "none" && (
+          <span aria-hidden="true">{direction === "ascending" ? "▲" : "▼"}</span>
+        )}
       </button>
     </th>
   );

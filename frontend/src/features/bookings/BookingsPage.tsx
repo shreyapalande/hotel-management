@@ -181,13 +181,13 @@ function CabinChip({ cabinId, onClear }: { cabinId: number; onClear: () => void 
 
   return (
     <>
-      <span className="mt-6 inline-flex items-center gap-1 rounded-full bg-gray-100 py-1 pr-1 pl-3 text-ink">
+      <span className="mt-6 inline-flex items-center gap-1 rounded-full border border-line bg-staying py-1 pr-1 pl-3 text-ink">
         Cabin: {name}
         <button
           type="button"
           onClick={onClear}
           aria-label="Clear the cabin filter"
-          className="rounded-full px-2 hover:bg-gray-200"
+          className="rounded-full px-2 hover:bg-line"
         >
           ✕
         </button>
