@@ -28,10 +28,12 @@ afterEach(() => {
 });
 
 describe("page load", () => {
-  it("shows the session check while it runs", () => {
+  it("says what the app is while the session check runs", () => {
     authBackend(newSession({ cookieValid: true }));
     renderApp();
 
+    screen.getByRole("heading", { name: "Hotel management system" });
+    screen.getByText(/^A staff dashboard for cabin hotels/);
     expect(screen.getByRole("status").textContent).toContain("Checking your session…");
   });
 
