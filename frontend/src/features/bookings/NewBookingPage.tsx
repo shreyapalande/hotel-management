@@ -5,6 +5,7 @@ import { availabilityKeys } from "../../api/bookings";
 import type { AvailabilityQuery } from "../../api/types";
 import { formatDate, nightsBetween } from "../../components/dates";
 import { EmptyState } from "../../components/EmptyState";
+import { DemoGone } from "../demo/DemoGone";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { currentStep, sameStay, type BookingDraft, type BookingStep } from "./bookingDraft";
 import { CabinStep } from "./CabinStep";
@@ -46,7 +47,7 @@ function BookingWizard() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { notice, prefill } = readHistoryState(location.state);
+  const { notice, gone, prefill } = readHistoryState(location.state);
   const step = currentStep(draft);
 
   function submitDates(values: DatesValues) {
@@ -84,7 +85,7 @@ function BookingWizard() {
     );
   }
 
-  function sendBack({ step: to, notice: message }: SendBack) {
+  function sendBack({ step: to, notice: message, gone: missing }: SendBack) {
     if (to === "cabin") {
       // Drop the cached answer: the cabin list must reload without the cabin
       // that was just taken, not show it for a moment while refetching.
@@ -93,7 +94,7 @@ function BookingWizard() {
     // replace: Back shouldn't return to the confirm step that failed.
     setDraft(to === "cabin" ? { cabin_id: undefined } : { guest_id: undefined }, {
       replace: true,
-      state: { notice: message },
+      state: { notice: message, gone: missing },
     });
   }
 
@@ -106,7 +107,7 @@ function BookingWizard() {
       {step !== "dates" && <DraftSummary draft={draft} onChangeDates={changeDates} />}
       {notice !== undefined && step !== "dates" && step !== "confirm" && (
         <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
-          {notice}
+          {notice} {gone !== undefined && <DemoGone what={gone} />}
         </p>
       )}
 

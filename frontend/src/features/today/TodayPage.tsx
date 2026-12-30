@@ -6,14 +6,16 @@ import type { Booking } from "../../api/types";
 import { formatDate } from "../../components/dates";
 import { ErrorState } from "../../components/ErrorState";
 import { Loading } from "../../components/Loading";
-import { alreadyCheckedOut } from "../bookings/alreadyCheckedOut";
+import { alreadyCheckedOut, goneFromDemo } from "../bookings/alreadyCheckedOut";
 import { CheckInLink } from "../bookings/CheckInLink";
 import { CheckOutButton } from "../bookings/CheckOutButton";
+import { useCurrentUser } from "../auth/authContext";
 import { usePropertyAccess } from "../properties/propertyContext";
 
 /** /p/:pid: who arrives, leaves and stays on the hotel's current day. */
 export function TodayPage() {
   const { propertyId } = usePropertyAccess();
+  const { is_demo } = useCurrentUser();
   const today = useToday(propertyId);
   const [problem, setProblem] = useState<string | null>(null);
   // Bookings whose "Check out?" question is open.
@@ -36,7 +38,7 @@ export function TodayPage() {
     [...departures, ...staying].some((b) => b.id === booking.id);
   const messages = [
     ...(problem === null ? [] : [problem]),
-    ...asked.filter((b) => !inHouse(b)).map(alreadyCheckedOut),
+    ...asked.filter((b) => !inHouse(b)).map(is_demo ? goneFromDemo : alreadyCheckedOut),
   ];
   const checkOut = (booking: Booking) => (
     <CheckOutButton

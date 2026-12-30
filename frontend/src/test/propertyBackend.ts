@@ -29,7 +29,7 @@ import type { ReactNode } from "react";
 
 import { setAccessToken } from "../api/accessToken";
 import { renderApp } from "./renderApp";
-import { ADA, authRoutes, newSession, PROPERTIES, type Session } from "./authBackend";
+import { ADA, authRoutes, demoUser, newSession, PROPERTIES, type Session } from "./authBackend";
 import { authorization, fakeBackend, invalidToken, json, type Route } from "./fakeBackend";
 
 // --- One property, "Lakeside Lodge", where ADA has a role of the test's choosing ---
@@ -355,9 +355,11 @@ type Lodge = {
  */
 export function propertyRoutes(
   session: Session,
-  role: Role,
+  ownRole: Role,
   { bookings: initial = [ANN_AT_CEDAR, BOB_AT_BIRCH], today = ANN_AT_CEDAR.check_in }: Lodge = {},
 ): Record<string, Route> {
+  /** A demo login brings its own role. */
+  const roleNow = () => session.demoRole ?? ownRole;
   let bookings = [...initial];
   /** Moves a booking from one status to another; any other status is a 409. */
   function move(
@@ -383,7 +385,7 @@ export function propertyRoutes(
       const valid =
         session.accessToken !== null && authorization(init) === `Bearer ${session.accessToken}`;
       if (!valid) return invalidToken();
-      if (permission !== null && !PERMISSIONS[role].includes(permission)) {
+      if (permission !== null && !PERMISSIONS[roleNow()].includes(permission)) {
         return json(403, {
           error: {
             code: "PERMISSION_DENIED",
@@ -397,7 +399,9 @@ export function propertyRoutes(
 
   // Changed by PATCH, so a test sees the saved name in the list too.
   let settings = LODGE_SETTINGS;
-  const list = (): PropertyListItem[] => [{ id: settings.id, name: settings.name, role }];
+  const list = (): PropertyListItem[] => [
+    { id: settings.id, name: settings.name, role: roleNow() },
+  ];
   return {
     [`GET ${PROPERTIES}`]: guarded(null, () => json(200, list())),
     [`GET ${LODGE_PATH}`]: guarded("property.read", () => json(200, settings)),
@@ -406,10 +410,10 @@ export function propertyRoutes(
       settings = { ...settings, ...changes } as Property;
       return json(200, settings);
     }),
-    [`GET ${ACCESS}`]: guarded("property.read", () => json(200, accessFor(role))),
-    [`GET ${MEMBERS}`]: guarded("property.read", () => json(200, membersFor(role))),
+    [`GET ${ACCESS}`]: guarded("property.read", () => json(200, accessFor(roleNow()))),
+    [`GET ${MEMBERS}`]: guarded("property.read", () => json(200, membersFor(roleNow()))),
     [`PATCH ${MEMBERS}/:uid`]: guarded("member.change_role", (init, params) => {
-      const member = membersFor(role).find((m) => String(m.user_id) === params.uid);
+      const member = membersFor(roleNow()).find((m) => String(m.user_id) === params.uid);
       if (member === undefined) return memberNotFound();
       const { role: newRole } = bodyOf(init) as MemberRoleUpdate;
       return json(200, { ...member, role: newRole });
@@ -582,6 +586,7 @@ export function renderAt(
     loggedIn = true,
     extra,
     lodge,
+    demo,
     browserRouter = false,
   }: {
     role?: Role;
@@ -591,12 +596,21 @@ export function renderAt(
     extra?: ReactNode;
     /** The hotel's bookings and date, when the defaults don't fit. */
     lodge?: Lodge;
+    /** The demo is on. With a role: that demo user is logged in, instead of ADA. */
+    demo?: Role | "logged out";
     /** The router main.tsx uses, on the test's window.history, instead of a memory router. */
     browserRouter?: boolean;
   } = {},
 ) {
   setAccessToken(null);
-  const session = newSession({ cookieValid: loggedIn });
+  const session = newSession({ cookieValid: loggedIn && demo !== "logged out" });
+  if (demo !== undefined) {
+    session.demoEnabled = true;
+    if (demo !== "logged out") {
+      session.demoRole = demo;
+      session.user = demoUser(demo);
+    }
+  }
   const fetchMock = fakeBackend({
     ...authRoutes(session),
     ...propertyRoutes(session, role, lodge),

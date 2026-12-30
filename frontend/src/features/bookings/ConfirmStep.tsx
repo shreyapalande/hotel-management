@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { useAvailability, useCreateBooking } from "../../api/bookings";
+import { useCabin } from "../../api/cabins";
 import { ApiError } from "../../api/client";
 import { useGuest } from "../../api/guests";
 import type { AvailabilityItem, AvailabilityQuery, Booking } from "../../api/types";
@@ -11,10 +12,16 @@ import { errorMessage } from "../../components/errorMessage";
 import { Loading } from "../../components/Loading";
 import { formatMoney } from "../../components/money";
 import { TextAreaField } from "../../components/TextAreaField";
+import { useCurrentUser } from "../auth/authContext";
 import { usePropertyAccess } from "../properties/propertyContext";
 
 /** Where a failed confirm sends you, with the message to show there. */
-export type SendBack = { step: "cabin" | "guest"; notice: string };
+export type SendBack = {
+  step: "cabin" | "guest";
+  notice: string;
+  /** It no longer exists, not only "isn't free". */
+  gone?: "cabin" | "guest";
+};
 
 type ConfirmStepProps = {
   query: AvailabilityQuery;
@@ -34,6 +41,7 @@ export function ConfirmStep({ query, cabinId, guestId, onSendBack, onBooked }: C
   const { propertyId } = usePropertyAccess();
   const available = useAvailability(propertyId, query);
   const guest = useGuest(propertyId, guestId);
+  const { is_demo } = useCurrentUser();
 
   if (available.isPending || guest.isPending) {
     return <Loading label="Loading the booking…" />;
@@ -54,7 +62,7 @@ export function ConfirmStep({ query, cabinId, guestId, onSendBack, onBooked }: C
     if (guest.error instanceof ApiError && guest.error.status === 404) {
       return (
         <SendBackNow
-          to={{ step: "guest", notice: "That guest wasn't found. Pick a guest." }}
+          to={{ step: "guest", notice: "That guest wasn't found. Pick a guest.", gone: "guest" }}
           onSendBack={onSendBack}
         />
       );
@@ -63,14 +71,11 @@ export function ConfirmStep({ query, cabinId, guestId, onSendBack, onBooked }: C
   }
   const item = available.data.find((a) => a.cabin.id === cabinId);
   if (item === undefined) {
-    return (
-      <SendBackNow
-        to={{
-          step: "cabin",
-          notice: "That cabin isn't available for these dates any more. Pick another cabin.",
-        }}
-        onSendBack={onSendBack}
-      />
+    // Booked by someone else, or (only in the demo) gone after a reset.
+    return is_demo ? (
+      <DemoCabinMissing cabinId={cabinId} onSendBack={onSendBack} />
+    ) : (
+      <SendBackNow to={NOT_AVAILABLE} onSendBack={onSendBack} />
     );
   }
 
@@ -82,6 +87,32 @@ export function ConfirmStep({ query, cabinId, guestId, onSendBack, onBooked }: C
       guestName={guest.data.full_name}
       onSendBack={onSendBack}
       onBooked={onBooked}
+    />
+  );
+}
+
+const NOT_AVAILABLE: SendBack = {
+  step: "cabin",
+  notice: "That cabin isn't available for these dates any more. Pick another cabin.",
+};
+
+function DemoCabinMissing({
+  cabinId,
+  onSendBack,
+}: {
+  cabinId: number;
+  onSendBack: (sendBack: SendBack) => void;
+}) {
+  const { propertyId } = usePropertyAccess();
+  const cabin = useCabin(propertyId, cabinId);
+  if (cabin.isFetching) {
+    return <Loading />;
+  }
+  const gone = cabin.error instanceof ApiError && cabin.error.status === 404;
+  return (
+    <SendBackNow
+      to={gone ? { ...NOT_AVAILABLE, gone: "cabin" } : NOT_AVAILABLE}
+      onSendBack={onSendBack}
     />
   );
 }
@@ -145,10 +176,16 @@ function Summary({
           step: "cabin",
           notice: `${cabin.name} was just booked for these dates. Pick another cabin.`,
         });
-      } else if (code === "CABIN_ARCHIVED" || code === "CABIN_NOT_FOUND") {
+      } else if (code === "CABIN_ARCHIVED") {
         onSendBack({ step: "cabin", notice: errorMessage(e) });
+      } else if (code === "CABIN_NOT_FOUND") {
+        onSendBack({ ...NOT_AVAILABLE, gone: "cabin" });
       } else if (code === "GUEST_NOT_FOUND") {
-        onSendBack({ step: "guest", notice: errorMessage(e) });
+        onSendBack({
+          step: "guest",
+          notice: "That guest wasn't found. Pick a guest.",
+          gone: "guest",
+        });
       } else {
         setError(errorMessage(e));
       }

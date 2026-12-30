@@ -81,6 +81,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo Status
+         * @description Whether the login page offers the demo.
+         */
+        get: operations["demo_status_api_v1_auth_demo_get"];
+        put?: never;
+        /**
+         * Demo Login
+         * @description Log in to the demo hotel with this role; rebuilds the hotel when needed.
+         */
+        post: operations["demo_login_api_v1_auth_demo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -790,6 +814,15 @@ export interface components {
             /** Amount Paid */
             amount_paid: number | string;
         };
+        /** DemoLoginRequest */
+        DemoLoginRequest: {
+            role: components["schemas"]["Role"];
+        };
+        /** DemoStatusResponse */
+        DemoStatusResponse: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /**
          * GuestCreate
          * @description The service lowercases the email, as register does.
@@ -1128,6 +1161,8 @@ export interface components {
             email: string;
             /** Full Name */
             full_name: string;
+            /** Is Demo */
+            is_demo: boolean;
             /**
              * Created At
              * Format: date-time
@@ -1241,6 +1276,59 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demo_status_api_v1_auth_demo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoStatusResponse"];
+                };
+            };
+        };
+    };
+    demo_login_api_v1_auth_demo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoLoginRequest"];
             };
         };
         responses: {

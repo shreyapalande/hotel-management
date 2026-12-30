@@ -1,4 +1,4 @@
-import type { User } from "../api/types";
+import type { Role, User } from "../api/types";
 import {
   authorization,
   fakeBackend,
@@ -12,6 +12,7 @@ export const ME = "/api/v1/users/me";
 export const REFRESH = "/api/v1/auth/refresh";
 export const LOGIN = "/api/v1/auth/login";
 export const REGISTER = "/api/v1/auth/register";
+export const DEMO = "/api/v1/auth/demo";
 export const LOGOUT = "/api/v1/auth/logout";
 /** Home (/properties) loads this; these tests only need it to answer. */
 export const PROPERTIES = "/api/v1/properties";
@@ -20,6 +21,7 @@ export const ADA: User = {
   id: 1,
   email: "ada@example.com",
   full_name: "Ada Lovelace",
+  is_demo: false,
   created_at: "2026-12-01T10:00:00Z",
 };
 export const ADA_PASSWORD = "correct horse battery";
@@ -39,7 +41,23 @@ export type Session = {
   /** /logout answers only once this resolves. */
   logoutDone: Promise<void>;
   logoutStatus: number;
+  demoEnabled: boolean;
+  /** GET /auth/demo answers only once this resolves. */
+  demoStatusDone: Promise<void>;
+  /** The demo role logged in last; null for ADA's own role (see propertyRoutes). */
+  demoRole: Role | null;
 };
+
+/** The shared demo user with this role. */
+export function demoUser(role: Role): User {
+  return {
+    id: 50 + ["owner", "manager", "front_desk", "viewer"].indexOf(role),
+    email: `${role}@demo.invalid`,
+    full_name: `Demo ${role}`,
+    is_demo: true,
+    created_at: "2026-12-29T10:00:00Z",
+  };
+}
 
 export function newSession(overrides: Partial<Session> = {}): Session {
   return {
@@ -50,6 +68,9 @@ export function newSession(overrides: Partial<Session> = {}): Session {
     submitDone: Promise.resolve(),
     logoutDone: Promise.resolve(),
     logoutStatus: 204,
+    demoEnabled: false,
+    demoStatusDone: Promise.resolve(),
+    demoRole: null,
     ...overrides,
   };
 }
@@ -106,6 +127,20 @@ export function authRoutes(session: Session): Record<string, Route> {
         error: { code: "INVALID_CREDENTIALS", message: "Incorrect email or password" },
       });
     },
+    [`GET ${DEMO}`]: async () => {
+      await session.demoStatusDone;
+      return session.down ? unavailable() : json(200, { enabled: session.demoEnabled });
+    },
+    [`POST ${DEMO}`]: async (init) => {
+      await session.submitDone;
+      if (!session.demoEnabled) {
+        return json(404, {
+          error: { code: "DEMO_NOT_AVAILABLE", message: "The demo isn't available" },
+        });
+      }
+      session.demoRole = bodyOf(init).role as Role;
+      return startSession(demoUser(session.demoRole), 200);
+    },
     [REGISTER]: async (init) => {
       await session.submitDone;
       const body = bodyOf(init);
@@ -119,6 +154,7 @@ export function authRoutes(session: Session): Record<string, Route> {
           id: 2,
           email: String(body.email),
           full_name: String(body.full_name),
+          is_demo: false,
           created_at: "2026-12-20T10:00:00Z",
         },
         201,

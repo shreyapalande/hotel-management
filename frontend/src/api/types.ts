@@ -12,6 +12,8 @@ export type User = Schemas["UserResponse"];
 export type LoginInput = Schemas["LoginRequest"];
 export type RegisterInput = Schemas["RegisterRequest"];
 export type TokenResponse = Schemas["TokenResponse"];
+export type DemoStatus = Schemas["DemoStatusResponse"];
+export type DemoLoginInput = Schemas["DemoLoginRequest"];
 
 // Roles and permissions: string unions, so a typo is a compile error.
 export type Role = Schemas["Role"];

@@ -3,12 +3,14 @@ import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 
 import { useCreateGuest, useUpdateGuest } from "../../api/guests";
+import { ApiError } from "../../api/client";
 import type { Guest, GuestCreate, GuestUpdate } from "../../api/types";
 import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { showSubmitError } from "../../components/formErrors";
 import { Modal } from "../../components/Modal";
 import { TextAreaField } from "../../components/TextAreaField";
 import { TextField } from "../../components/TextField";
+import { DemoGone } from "../demo/DemoGone";
 import { usePropertyAccess } from "../properties/propertyContext";
 import { guestFormSchema, type GuestFormValues } from "./schemas";
 
@@ -83,6 +85,11 @@ export function GuestFormDialog({ guest, onClose, onCreated }: GuestFormDialogPr
           {formError !== undefined && (
             <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
               {formError}
+              {update.error instanceof ApiError && update.error.status === 404 && (
+                <>
+                  . <DemoGone what="guest" />
+                </>
+              )}
             </p>
           )}
           <TextField

@@ -6,6 +6,7 @@ import type { Booking } from "../../api/types";
 import { buttonClass } from "../../components/buttonStyles";
 import { formatDate } from "../../components/dates";
 import { errorMessage } from "../../components/errorMessage";
+import { useCurrentUser } from "../auth/authContext";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { alreadyCheckedOut } from "./alreadyCheckedOut";
 
@@ -33,6 +34,7 @@ type CheckOutButtonProps = {
  */
 export function CheckOutButton({ booking, today, onProblem, onAsking }: CheckOutButtonProps) {
   const { propertyId } = usePropertyAccess();
+  const { is_demo } = useCurrentUser();
   const canCheckOut = usePermission("booking.checkout");
   const checkOut = useCheckOut(propertyId);
   const [confirming, setConfirming] = useState(false);
@@ -55,7 +57,7 @@ export function CheckOutButton({ booking, today, onProblem, onAsking }: CheckOut
       // mutateAsync, not mutate's callbacks: those are skipped once this row is gone.
       await checkOut.mutateAsync(booking.id);
     } catch (error) {
-      onProblem(problem(booking, error));
+      onProblem(problem(booking, error, is_demo));
     }
     setConfirming(false);
   }
@@ -98,7 +100,11 @@ export function CheckOutButton({ booking, today, onProblem, onAsking }: CheckOut
   );
 }
 
-function problem(booking: Booking, error: unknown): string {
+function problem(booking: Booking, error: unknown, isDemo: boolean): string {
+  // Only a demo reset deletes bookings. Today is then already showing the new ones.
+  if (isDemo && error instanceof ApiError && error.status === 404) {
+    return `${booking.guest.name}'s booking is gone: the demo was reset while you were here. Today now shows the new bookings.`;
+  }
   // A checked-in booking can only become checked out: a colleague was first.
   if (error instanceof ApiError && error.code === "INVALID_STATUS") {
     return alreadyCheckedOut(booking);

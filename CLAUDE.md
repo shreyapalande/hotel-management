@@ -210,3 +210,5 @@ Goal: Front desk books a free cabin; two people booking the same cabin at once g
 - A new table with a property_id, or a new setting on properties, must be added to `rebuild` / `HOTEL`.
 - Demo users are shared: reusing an old refresh token doesn't end their other sessions, they can't create properties, and with the demo off their refresh is a 401. Their `@demo.invalid` addresses fail EmailStr, so responses use `str` for emails.
 - ORM bulk inserts need `execution_options={"render_nulls": True}`, or rows with different empty fields become separate INSERTs.
+- Demo frontend (features/demo): the demo buttons go to the hotel's Today through GuestOnly's `setLanding`, not to `from`. `useDemoLogin` sets the landing page before "me", because GuestOnly redirects at that moment.
+- In the demo, a reset gives everything new ids: next to every 404 for a booking, cabin or guest, show `<DemoGone what="..." />` (nothing for real users). Test it with `renderAt(path, { demo: "front_desk" })`; `demo: "logged out"` shows the buttons.

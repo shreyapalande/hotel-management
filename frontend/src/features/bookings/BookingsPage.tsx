@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { useBookings } from "../../api/bookings";
 import { useCabin } from "../../api/cabins";
+import { ApiError } from "../../api/client";
 import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
@@ -11,6 +12,7 @@ import { lastPage } from "../../components/paging";
 import { Pagination } from "../../components/Pagination";
 import { TextField } from "../../components/TextField";
 import { useListParams } from "../../hooks/useListParams";
+import { DemoGone } from "../demo/DemoGone";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { BookingsTable } from "./BookingsTable";
 import { bookingListSchema, type BookingListParams } from "./schemas";
@@ -175,16 +177,23 @@ function CabinChip({ cabinId, onClear }: { cabinId: number; onClear: () => void 
   const name = cabin.data?.name ?? (cabin.isPending ? "…" : `Cabin #${cabinId}`);
 
   return (
-    <span className="mt-6 inline-flex items-center gap-1 rounded-full bg-gray-100 py-1 pr-1 pl-3 text-gray-900">
-      Cabin: {name}
-      <button
-        type="button"
-        onClick={onClear}
-        aria-label="Clear the cabin filter"
-        className="rounded-full px-2 hover:bg-gray-200"
-      >
-        ✕
-      </button>
-    </span>
+    <>
+      <span className="mt-6 inline-flex items-center gap-1 rounded-full bg-gray-100 py-1 pr-1 pl-3 text-gray-900">
+        Cabin: {name}
+        <button
+          type="button"
+          onClick={onClear}
+          aria-label="Clear the cabin filter"
+          className="rounded-full px-2 hover:bg-gray-200"
+        >
+          ✕
+        </button>
+      </span>
+      {cabin.error instanceof ApiError && cabin.error.status === 404 && (
+        <div className="basis-full">
+          <DemoGone what="cabin" />
+        </div>
+      )}
+    </>
   );
 }

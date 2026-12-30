@@ -1,11 +1,13 @@
 import { Link } from "react-router";
 
 import { EmptyState } from "../../components/EmptyState";
+import { DemoGone } from "../demo/DemoGone";
 import { usePropertyAccess } from "../properties/propertyContext";
 
 export function BookingNotFound() {
   return (
     <EmptyState title="Booking not found">
+      <DemoGone what="booking" />
       <BookingsLink />
     </EmptyState>
   );

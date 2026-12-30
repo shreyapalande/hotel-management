@@ -2,7 +2,17 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 
 import { setAccessToken } from "./accessToken";
 import { ApiError, apiFetch, jsonRequest } from "./client";
-import type { LoginInput, RegisterInput, TokenResponse, User } from "./types";
+import { propertyKeys } from "./properties";
+import type {
+  DemoLoginInput,
+  DemoStatus,
+  LoginInput,
+  PropertyListItem,
+  RegisterInput,
+  Role,
+  TokenResponse,
+  User,
+} from "./types";
 
 export const meQueryKey = ["me"] as const;
 
@@ -42,10 +52,16 @@ export function useMe() {
  * replaces the null that a logout in this tab left there. Not invalidateQueries:
  * it refetches only while something watches "me", and fetchMe would turn a 401
  * into a silent "logged out". Here a failing /me is thrown, so the form shows it.
+ *
+ * `alsoLoad` runs with the new token, and before the user counts as logged in.
  */
-async function startSession(queryClient: QueryClient, accessToken: string): Promise<void> {
+async function startSession(
+  queryClient: QueryClient,
+  accessToken: string,
+  alsoLoad?: () => Promise<void>,
+): Promise<void> {
   setAccessToken(accessToken);
-  const user = await apiFetch<User>("/api/v1/users/me");
+  const [user] = await Promise.all([apiFetch<User>("/api/v1/users/me"), alsoLoad?.()]);
   // An older "me" fetch still running must not overwrite this answer.
   await queryClient.cancelQueries({ queryKey: meQueryKey });
   queryClient.setQueryData(meQueryKey, user);
@@ -61,6 +77,38 @@ export function useLogin() {
         jsonRequest("POST", input),
       );
       await startSession(queryClient, tokens.access_token);
+    },
+  });
+}
+
+/** Whether the login page offers the demo. */
+export function useDemoStatus() {
+  return useQuery({
+    queryKey: ["demo"],
+    queryFn: () => apiFetch<DemoStatus>("/api/v1/auth/demo"),
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * Log in to the demo hotel. Slow when the hotel has to be rebuilt first.
+ * onHotel gets the hotel's id before the user counts as logged in, because
+ * from that moment on GuestOnly sends them on.
+ */
+export function useDemoLogin(onHotel: (propertyId: number) => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (role: Role) => {
+      const input: DemoLoginInput = { role };
+      const tokens = await apiFetch<TokenResponse>("/api/v1/auth/demo", jsonRequest("POST", input));
+      await startSession(queryClient, tokens.access_token, async () => {
+        const hotels = await apiFetch<PropertyListItem[]>("/api/v1/properties");
+        queryClient.setQueryData(propertyKeys.list(), hotels);
+        // A demo user belongs to one hotel: nobody can invite them to another.
+        if (hotels.length > 0) {
+          onHotel(hotels[0].id);
+        }
+      });
     },
   });
 }
