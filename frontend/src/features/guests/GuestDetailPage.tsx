@@ -9,6 +9,7 @@ import { ErrorState } from "../../components/ErrorState";
 import { formatTimestamp } from "../../components/formatTimestamp";
 import { Loading } from "../../components/Loading";
 import { GuestBookings } from "../bookings/GuestBookings";
+import { DemoGone } from "../demo/DemoGone";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { GuestFormDialog } from "./GuestFormDialog";
 
@@ -83,6 +84,7 @@ function Detail({ label, value }: { label: string; value: string | null }) {
 function GuestNotFound() {
   return (
     <EmptyState title="Guest not found">
+      <DemoGone what="guest" />
       <BackLink />
     </EmptyState>
   );

@@ -1,15 +1,24 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useLocation } from "react-router";
 
-import { useLogin } from "../../api/auth";
+import { useDemoLogin, useLogin } from "../../api/auth";
+import type { Role } from "../../api/types";
 import { showSubmitError } from "../../components/formErrors";
 import { TextField } from "../../components/TextField";
+import { DemoLogin } from "../demo/DemoLogin";
 import { AuthFormLayout, SubmitButton } from "./AuthFormLayout";
+import { useGuestContext } from "./guestContext";
 import { loginSchema } from "./schemas";
 
 export function LoginPage() {
   const login = useLogin();
+  const { setLanding } = useGuestContext();
+  const demoLogin = useDemoLogin((propertyId) => setLanding(`/p/${propertyId}`));
+  // Not demoLogin.isPending: that arrives a moment later, and a fast second
+  // click would start a second login.
+  const [opening, setOpening] = useState<Role | null>(null);
   const location = useLocation();
   const {
     register,
@@ -30,6 +39,16 @@ export function LoginPage() {
       showSubmitError(error, setError, ["email", "password"]);
     }
   });
+
+  async function openDemo(role: Role) {
+    setOpening(role);
+    try {
+      await demoLogin.mutateAsync(role);
+    } catch {
+      setOpening(null); // DemoLogin shows demoLogin.error
+      setLanding(null); // a normal login after this goes where it always does
+    }
+  }
 
   return (
     <AuthFormLayout
@@ -62,10 +81,16 @@ export function LoginPage() {
           error={errors.password?.message}
           {...register("password")}
         />
-        <SubmitButton pending={isSubmitting}>
+        <SubmitButton pending={isSubmitting || opening !== null}>
           {isSubmitting ? "Logging in…" : "Log in"}
         </SubmitButton>
       </form>
+      <DemoLogin
+        opening={opening}
+        disabled={isSubmitting}
+        error={demoLogin.error}
+        onChoose={(role) => void openDemo(role)}
+      />
     </AuthFormLayout>
   );
 }

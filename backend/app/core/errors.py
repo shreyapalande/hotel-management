@@ -36,6 +36,19 @@ async def app_error_handler(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+async def unexpected_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """The catch-all: a bug, or a database CHECK that no service caught.
+
+    Nothing from `exc` goes in the body: a database error names tables,
+    constraints and the row's values. Starlette raises it again after this
+    response, so the server still logs the traceback.
+    """
+    return JSONResponse(
+        {"error": {"code": "INTERNAL_ERROR", "message": "Something went wrong"}},
+        status_code=500,
+    )
+
+
 async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """FastAPI's 422 in our format, plus one message per field for forms:
     {"error": {"code": "VALIDATION_ERROR", "message": "...", "fields": {"password": "..."}}}

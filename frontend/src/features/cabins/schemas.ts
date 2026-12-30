@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { moneyField } from "../../components/moneyField";
+
 // The cabin list's URL state, for useListParams. Every field has a .catch(),
 // so a hand-edited URL like ?page=abc&sort=hack falls back to the defaults.
 export const cabinListSchema = z.object({
@@ -16,12 +18,6 @@ export const cabinListSchema = z.object({
 
 export type CabinListParams = z.infer<typeof cabinListSchema>;
 
-// Matches the backend's NUMERIC(10, 2): up to 8 digits, then up to 2 decimals.
-const money = z
-  .string()
-  .trim()
-  .regex(/^\d{1,8}(\.\d{1,2})?$/, "Enter an amount like 120 or 120.50");
-
 /**
  * The create and edit form. Every value stays the text the user typed: money
  * is sent as that string, never via a JS number. Quick feedback only; the
@@ -35,8 +31,8 @@ export const cabinFormSchema = z
       .trim()
       .regex(/^\d+$/, "Enter a whole number")
       .refine((v) => Number(v) >= 1 && Number(v) <= 50, "Between 1 and 50 people"),
-    regular_price: money,
-    discount: money,
+    regular_price: moneyField,
+    discount: moneyField,
     image_url: z
       .string()
       .trim()

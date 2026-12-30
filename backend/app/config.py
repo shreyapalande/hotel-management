@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # Secure cookies travel over HTTPS only. Default on; turn off only for local http.
     cookie_secure: bool = True
 
+    # The public demo hotel. Turning it off also ends the demo users' sessions.
+    demo_enabled: bool = False
+
 
 @lru_cache
 def get_settings() -> Settings:

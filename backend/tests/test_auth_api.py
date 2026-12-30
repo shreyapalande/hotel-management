@@ -211,7 +211,8 @@ async def test_me_returns_the_current_user(client: AsyncClient) -> None:
     assert body["id"] == decode_access_token(token)
     assert body["email"] == NEW_USER["email"]
     assert body["full_name"] == NEW_USER["full_name"]
-    assert set(body) == {"id", "email", "full_name", "created_at"}  # never the hash
+    assert body["is_demo"] is False
+    assert set(body) == {"id", "email", "full_name", "is_demo", "created_at"}  # never the hash
 
 
 async def test_me_without_a_token_is_a_401(client: AsyncClient) -> None:

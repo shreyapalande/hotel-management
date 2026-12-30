@@ -2,11 +2,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
 import { useCreateCabin, useUpdateCabin } from "../../api/cabins";
+import { ApiError } from "../../api/client";
 import type { Cabin, CabinCreate, CabinUpdate } from "../../api/types";
 import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { showSubmitError } from "../../components/formErrors";
 import { Modal } from "../../components/Modal";
 import { TextField } from "../../components/TextField";
+import { DemoGone } from "../demo/DemoGone";
 import { usePropertyAccess } from "../properties/propertyContext";
 import { cabinFormSchema, type CabinFormValues } from "./schemas";
 
@@ -72,6 +74,11 @@ export function CabinFormDialog({ cabin, onClose }: CabinFormDialogProps) {
           {formError !== undefined && (
             <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
               {formError}
+              {update.error instanceof ApiError && update.error.status === 404 && (
+                <>
+                  . <DemoGone what="cabin" />
+                </>
+              )}
             </p>
           )}
           <TextField label="Name" error={errors.name?.message} {...register("name")} />

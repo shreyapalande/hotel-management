@@ -2,9 +2,12 @@ import type {
   AvailabilityItem,
   Booking,
   BookingCreate,
+  BookingStatus,
   Cabin,
   CabinCreate,
   CabinUpdate,
+  CheckInInput,
+  CheckInQuote,
   Guest,
   GuestCreate,
   GuestUpdate,
@@ -15,15 +18,18 @@ import type {
   Member,
   MemberRoleUpdate,
   Permission,
+  Property,
   PropertyAccess,
   PropertyListItem,
+  PropertySettingsUpdate,
   Role,
+  Today,
 } from "../api/types";
 import type { ReactNode } from "react";
 
 import { setAccessToken } from "../api/accessToken";
 import { renderApp } from "./renderApp";
-import { ADA, authRoutes, newSession, PROPERTIES, type Session } from "./authBackend";
+import { ADA, authRoutes, demoUser, newSession, PROPERTIES, type Session } from "./authBackend";
 import { authorization, fakeBackend, invalidToken, json, type Route } from "./fakeBackend";
 
 // --- One property, "Lakeside Lodge", where ADA has a role of the test's choosing ---
@@ -36,6 +42,7 @@ export const INVITATIONS = `${LODGE_PATH}/invitations`;
 export const CABINS = `${LODGE_PATH}/cabins`;
 export const GUESTS = `${LODGE_PATH}/guests`;
 export const BOOKINGS = `${LODGE_PATH}/bookings`;
+export const TODAY = `${LODGE_PATH}/today`;
 export const AVAILABILITY = `${LODGE_PATH}/availability`;
 
 // A copy of backend/app/core/permissions.py (ROLE_PERMISSIONS, assignable_roles).
@@ -186,6 +193,19 @@ export const BOB: Guest = {
 /** Lakeside Lodge's breakfast price, per guest per night. */
 export const BREAKFAST = "15.00";
 
+/** Lakeside Lodge's settings, times with seconds as the backend sends them. */
+export const LODGE_SETTINGS: Property = {
+  ...LODGE,
+  timezone: "Europe/London",
+  min_nights: 1,
+  max_nights: 30,
+  max_guests_per_booking: 4,
+  breakfast_price: BREAKFAST,
+  check_in_time: "15:00:00",
+  check_out_time: "11:00:00",
+  created_at: CREATED,
+};
+
 /** Ann in Cedar, 5 to 8 January 2027 (3 nights), 2 guests, breakfast: unconfirmed. */
 export const ANN_AT_CEDAR: Booking = {
   id: 1,
@@ -222,6 +242,19 @@ export const BOB_AT_BIRCH: Booking = {
   total_price: "240.00",
 };
 
+/** GET /today as the backend builds it (list_today), when the hotel's date is `date`. */
+export function todayFor(bookings: readonly Booking[], date: string): Today {
+  const inHouse = bookings.filter((b) => b.status === "checked_in");
+  return {
+    date,
+    arrivals: bookings.filter(
+      (b) => b.status === "unconfirmed" && b.check_in <= date && b.check_out > date,
+    ),
+    departures: inHouse.filter((b) => b.check_out <= date),
+    staying: inHouse.filter((b) => b.check_out > date),
+  };
+}
+
 /** Money as the backend sends it, from whole cents: "540.00". */
 function money(cents: number): string {
   return (cents / 100).toFixed(2);
@@ -257,6 +290,25 @@ export function availabilityFor(query: URLSearchParams): AvailabilityItem[] {
     });
 }
 
+/** When the fake checks guests in and out: 20:42 in London, 3:42 PM in New York. */
+export const DESK_TIME = "2027-01-05T20:42:00Z";
+
+/** GET .../check-in as the backend prices it: breakfast for the whole stay, unless included. */
+export function quoteFor(booking: Booking, breakfastPrice: string): CheckInQuote {
+  if (booking.has_breakfast) {
+    return { total: booking.total_price, breakfast_extra: null, total_with_breakfast: null };
+  }
+  const nights = Math.round(
+    (Date.parse(booking.check_out) - Date.parse(booking.check_in)) / 86_400_000,
+  );
+  const extra = cents(breakfastPrice) * nights * booking.num_guests;
+  return {
+    total: booking.total_price,
+    breakfast_extra: money(extra),
+    total_with_breakfast: money(cents(booking.total_price) + extra),
+  };
+}
+
 /** `count` cabins named Cabin 1, Cabin 2..., for lists longer than a page. */
 export function manyCabins(count: number): Cabin[] {
   return Array.from({ length: count }, (_, i) => ({ ...BIRCH, id: i + 1, name: `Cabin ${i + 1}` }));
@@ -287,19 +339,53 @@ export function pageOf<T>(items: readonly T[], query: URLSearchParams) {
   };
 }
 
+/** What the fake hotel starts with. */
+type Lodge = {
+  bookings?: readonly Booking[];
+  /** The hotel's date, "YYYY-MM-DD": the server's, whatever the computer's clock says. */
+  today?: string;
+};
+
 /**
  * The property endpoints as the backend guards them: 401 without the
  * session's access token, 403 PERMISSION_DENIED when `role` lacks the
  * permission. Override any route through renderAt's `routes`.
+ * Like the server, it remembers writes to bookings: a checked-out one is
+ * checked out in every later answer, and gone from Today.
  */
-export function propertyRoutes(session: Session, role: Role): Record<string, Route> {
+export function propertyRoutes(
+  session: Session,
+  ownRole: Role,
+  { bookings: initial = [ANN_AT_CEDAR, BOB_AT_BIRCH], today = ANN_AT_CEDAR.check_in }: Lodge = {},
+): Record<string, Route> {
+  /** A demo login brings its own role. */
+  const roleNow = () => session.demoRole ?? ownRole;
+  let bookings = [...initial];
+  /** Moves a booking from one status to another; any other status is a 409. */
+  function move(
+    id: string,
+    from: BookingStatus,
+    to: BookingStatus,
+    action: string,
+    more: Partial<Booking> = {},
+  ): Response {
+    const booking = bookings.find((b) => String(b.id) === id);
+    if (booking === undefined) return bookingNotFound();
+    if (booking.status !== from) {
+      return apiError(409, "INVALID_STATUS", `${action}; this one is ${booking.status}`);
+    }
+    const moved: Booking = { ...booking, ...more, status: to };
+    bookings = bookings.map((b) => (b.id === moved.id ? moved : b));
+    return json(200, moved);
+  }
+
   /** The handler if the request carries the session's token and the role allows it. */
   function guarded(permission: Permission | null, handler: Route): Route {
     return (init, params, query) => {
       const valid =
         session.accessToken !== null && authorization(init) === `Bearer ${session.accessToken}`;
       if (!valid) return invalidToken();
-      if (permission !== null && !PERMISSIONS[role].includes(permission)) {
+      if (permission !== null && !PERMISSIONS[roleNow()].includes(permission)) {
         return json(403, {
           error: {
             code: "PERMISSION_DENIED",
@@ -311,13 +397,23 @@ export function propertyRoutes(session: Session, role: Role): Record<string, Rou
     };
   }
 
-  const list: PropertyListItem[] = [{ ...LODGE, role }];
+  // Changed by PATCH, so a test sees the saved name in the list too.
+  let settings = LODGE_SETTINGS;
+  const list = (): PropertyListItem[] => [
+    { id: settings.id, name: settings.name, role: roleNow() },
+  ];
   return {
-    [`GET ${PROPERTIES}`]: guarded(null, () => json(200, list)),
-    [`GET ${ACCESS}`]: guarded("property.read", () => json(200, accessFor(role))),
-    [`GET ${MEMBERS}`]: guarded("property.read", () => json(200, membersFor(role))),
+    [`GET ${PROPERTIES}`]: guarded(null, () => json(200, list())),
+    [`GET ${LODGE_PATH}`]: guarded("property.read", () => json(200, settings)),
+    [`PATCH ${LODGE_PATH}`]: guarded("property.settings", (init) => {
+      const changes = bodyOf(init) as PropertySettingsUpdate;
+      settings = { ...settings, ...changes } as Property;
+      return json(200, settings);
+    }),
+    [`GET ${ACCESS}`]: guarded("property.read", () => json(200, accessFor(roleNow()))),
+    [`GET ${MEMBERS}`]: guarded("property.read", () => json(200, membersFor(roleNow()))),
     [`PATCH ${MEMBERS}/:uid`]: guarded("member.change_role", (init, params) => {
-      const member = membersFor(role).find((m) => String(m.user_id) === params.uid);
+      const member = membersFor(roleNow()).find((m) => String(m.user_id) === params.uid);
       if (member === undefined) return memberNotFound();
       const { role: newRole } = bodyOf(init) as MemberRoleUpdate;
       return json(200, { ...member, role: newRole });
@@ -375,10 +471,11 @@ export function propertyRoutes(session: Session, role: Role): Record<string, Rou
       json(200, availabilityFor(query)),
     ),
     [`GET ${BOOKINGS}`]: guarded("booking.read", (_init, _params, query) =>
-      json(200, pageOf([ANN_AT_CEDAR, BOB_AT_BIRCH], query)),
+      json(200, pageOf(bookings, query)),
     ),
+    [`GET ${TODAY}`]: guarded("booking.read", () => json(200, todayFor(bookings, today))),
     [`GET ${BOOKINGS}/:bid`]: guarded("booking.read", (_init, params) => {
-      const booking = [ANN_AT_CEDAR, BOB_AT_BIRCH].find((b) => String(b.id) === params.bid);
+      const booking = bookings.find((b) => String(b.id) === params.bid);
       if (booking === undefined) return bookingNotFound();
       return json(200, booking);
     }),
@@ -409,19 +506,48 @@ export function propertyRoutes(session: Session, role: Role): Record<string, Rou
         total_price: item.total_price,
         notes: body.notes ?? null,
       };
+      bookings = [...bookings, created];
       return json(201, created);
     }),
-    [`POST ${BOOKINGS}/:bid/cancel`]: guarded("booking.cancel", (_init, params) => {
-      const booking = [ANN_AT_CEDAR, BOB_AT_BIRCH].find((b) => String(b.id) === params.bid);
+    [`POST ${BOOKINGS}/:bid/cancel`]: guarded("booking.cancel", (_init, params) =>
+      move(params.bid, "unconfirmed", "cancelled", "Only unconfirmed bookings can be cancelled"),
+    ),
+    [`POST ${BOOKINGS}/:bid/check-out`]: guarded("booking.checkout", (_init, params) =>
+      move(params.bid, "checked_in", "checked_out", "Only checked-in bookings can be checked out", {
+        checked_out_at: DESK_TIME,
+      }),
+    ),
+    [`GET ${BOOKINGS}/:bid/check-in`]: guarded("booking.checkin", (_init, params) => {
+      const booking = bookings.find((b) => String(b.id) === params.bid);
       if (booking === undefined) return bookingNotFound();
-      if (booking.status !== "unconfirmed") {
-        return apiError(
-          409,
-          "INVALID_STATUS",
-          `Only unconfirmed bookings can be cancelled; this one is ${booking.status}`,
-        );
+      return json(200, quoteFor(booking, settings.breakfast_price));
+    }),
+    [`POST ${BOOKINGS}/:bid/check-in`]: guarded("booking.checkin", (init, params) => {
+      const booking = bookings.find((b) => String(b.id) === params.bid);
+      if (booking === undefined) return bookingNotFound();
+      const input = bodyOf(init) as CheckInInput;
+      const quote = quoteFor(booking, settings.breakfast_price);
+      const extra = input.add_breakfast ? quote.breakfast_extra : null;
+      const total = (extra === null ? null : quote.total_with_breakfast) ?? quote.total;
+      if (booking.status === "unconfirmed") {
+        if (today < booking.check_in) return apiError(409, "TOO_EARLY", "Too early");
+        if (today >= booking.check_out) return apiError(409, "STAY_ENDED", "Ended");
+        if (cents(String(input.amount_paid)) !== cents(total)) {
+          return apiError(409, "TOTAL_CHANGED", "The amount paid doesn't match the total");
+        }
+        if (bookings.some((b) => b.cabin.id === booking.cabin.id && b.status === "checked_in")) {
+          return apiError(409, "CABIN_OCCUPIED", "The cabin still has a guest checked in");
+        }
       }
-      return json(200, { ...booking, status: "cancelled" });
+      return move(params.bid, "unconfirmed", "checked_in", "Only unconfirmed can be checked in", {
+        is_paid: true,
+        checked_in_at: DESK_TIME,
+        total_price: total,
+        ...(extra !== null && {
+          has_breakfast: true,
+          extras_price: money(cents(booking.extras_price) + cents(extra)),
+        }),
+      });
     }),
     [`POST ${PREVIEW}`]: guarded(null, () => json(200, ADA_PREVIEW)),
     [`POST ${ACCEPT}`]: guarded(null, () => json(200, { property_id: LODGE.id, role: "viewer" })),
@@ -459,21 +585,37 @@ export function renderAt(
     routes = {},
     loggedIn = true,
     extra,
+    lodge,
+    demo,
+    browserRouter = false,
   }: {
     role?: Role;
     routes?: Record<string, Route>;
     loggedIn?: boolean;
     /** Rendered inside the router, next to the app (see renderApp). */
     extra?: ReactNode;
+    /** The hotel's bookings and date, when the defaults don't fit. */
+    lodge?: Lodge;
+    /** The demo is on. With a role: that demo user is logged in, instead of ADA. */
+    demo?: Role | "logged out";
+    /** The router main.tsx uses, on the test's window.history, instead of a memory router. */
+    browserRouter?: boolean;
   } = {},
 ) {
   setAccessToken(null);
-  const session = newSession({ cookieValid: loggedIn });
+  const session = newSession({ cookieValid: loggedIn && demo !== "logged out" });
+  if (demo !== undefined) {
+    session.demoEnabled = true;
+    if (demo !== "logged out") {
+      session.demoRole = demo;
+      session.user = demoUser(demo);
+    }
+  }
   const fetchMock = fakeBackend({
     ...authRoutes(session),
-    ...propertyRoutes(session, role),
+    ...propertyRoutes(session, role, lodge),
     ...routes,
   });
-  const queryClient = renderApp(path, extra);
+  const queryClient = renderApp(path, extra, browserRouter);
   return { fetchMock, queryClient, session };
 }

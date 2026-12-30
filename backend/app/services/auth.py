@@ -113,6 +113,11 @@ async def rotate(session: AsyncSession, raw_refresh_token: str) -> IssuedTokens:
         .returning(RefreshToken.user_id)
     )
     if user_id is not None:
+        if not get_settings().demo_enabled and await _is_demo(session, user_id):
+            # The demo was switched off. Commit, so this session stays ended
+            # when it is switched on again.
+            await session.commit()
+            raise InvalidRefreshTokenError
         tokens = await _add_tokens(session, user_id)
         await session.commit()
         return tokens
@@ -125,7 +130,8 @@ async def rotate(session: AsyncSession, raw_refresh_token: str) -> IssuedTokens:
             )
         )
     ).one_or_none()
-    if row is not None and row.revoked_at is not None:
+    # Not for demo users: visitors share them, so one visitor could log out all.
+    if row is not None and row.revoked_at is not None and not await _is_demo(session, row.user_id):
         # A revoked token came back: it may have been stolen. Log the user out
         # everywhere. Commit before raising, or get_session's cleanup would roll
         # the revocation back.
@@ -163,6 +169,10 @@ async def _add_tokens(session: AsyncSession, user_id: int) -> IssuedTokens:
         )
     )
     return IssuedTokens(access_token=create_access_token(user_id), refresh_token=raw)
+
+
+async def _is_demo(session: AsyncSession, user_id: int) -> bool:
+    return await session.scalar(select(User.is_demo).where(User.id == user_id)) is True
 
 
 async def _revoke_all(session: AsyncSession, user_id: int) -> None:

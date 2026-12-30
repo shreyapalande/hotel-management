@@ -12,6 +12,8 @@ export type User = Schemas["UserResponse"];
 export type LoginInput = Schemas["LoginRequest"];
 export type RegisterInput = Schemas["RegisterRequest"];
 export type TokenResponse = Schemas["TokenResponse"];
+export type DemoStatus = Schemas["DemoStatusResponse"];
+export type DemoLoginInput = Schemas["DemoLoginRequest"];
 
 // Roles and permissions: string unions, so a typo is a compile error.
 export type Role = Schemas["Role"];
@@ -66,6 +68,11 @@ export type BookingPage = Schemas["Page_BookingResponse_"];
 export type BookingListQuery = NonNullable<
   paths["/api/v1/properties/{property_id}/bookings"]["get"]["parameters"]["query"]
 >;
+/** What to charge at check-in, with and without adding breakfast. */
+export type CheckInQuote = Schemas["CheckInQuote"];
+export type CheckInInput = Schemas["CheckInRequest"];
+/** The hotel's date, and who arrives, leaves and stays. Use its `date`, not the browser's. */
+export type Today = Schemas["TodayResponse"];
 /** A free cabin with the server's finished prices: never recalculate them. */
 export type AvailabilityItem = Schemas["AvailabilityItem"];
 export type AvailabilityQuery =

@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
@@ -79,6 +79,28 @@ class BookingCreate(BaseModel):
     notes: Notes = None
 
 
+class CheckInQuote(BaseModel):
+    """What to charge at check-in, so the frontend never adds up money itself.
+    Both breakfast fields are null when breakfast is already included."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    total: Decimal
+    breakfast_extra: Decimal | None
+    total_with_breakfast: Decimal | None
+
+
+class CheckInRequest(BaseModel):
+    """amount_paid is what staff took from the guest, not a price to set: it
+    must equal the server's total, or nothing happens."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    add_breakfast: bool = False
+    # As wide as bookings.total_price.
+    amount_paid: Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
+
+
 class BookingCabin(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -117,3 +139,15 @@ class BookingResponse(BaseModel):
     checked_out_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class TodayResponse(BaseModel):
+    """Not paged: each list holds at most one booking per cabin."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    # The hotel's date, for the page to show instead of the browser's own.
+    date: date
+    arrivals: list[BookingResponse]
+    departures: list[BookingResponse]
+    staying: list[BookingResponse]

@@ -8,6 +8,7 @@ import { rowButtonClass as buttonClass } from "../../components/buttonStyles";
 import { errorMessage } from "../../components/errorMessage";
 import { formatMoney } from "../../components/money";
 import { SortableHeader } from "../../components/SortableHeader";
+import { DemoGone } from "../demo/DemoGone";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { CabinPhoto } from "./CabinPhoto";
 import type { CabinListParams } from "./schemas";
@@ -38,6 +39,11 @@ export function CabinsTable({ cabins, sort, onSort, onEdit, stale }: CabinsTable
       {actionError !== null && (
         <p role="alert" className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-800">
           {errorMessage(actionError)}
+          {actionError instanceof ApiError && actionError.status === 404 && (
+            <>
+              . <DemoGone what="cabin" />
+            </>
+          )}
           {/* Refused while the cabin has open bookings: show them, to cancel. */}
           {actionError instanceof ApiError &&
             actionError.code === "CABIN_HAS_BOOKINGS" &&

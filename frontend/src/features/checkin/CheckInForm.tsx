@@ -1,0 +1,202 @@
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
+
+import { useCheckIn } from "../../api/bookings";
+import { ApiError } from "../../api/client";
+import type { Booking, CheckInQuote } from "../../api/types";
+import { primaryButtonClass } from "../../components/buttonStyles";
+import { formatDate } from "../../components/dates";
+import { errorMessage } from "../../components/errorMessage";
+import { formatMoney } from "../../components/money";
+import { usePropertyAccess } from "../properties/propertyContext";
+
+type CheckInFormProps = {
+  booking: Booking;
+  quote: CheckInQuote;
+  /** True while nobody knows whether the last try was saved. */
+  blocked: boolean;
+  onSubmit: () => void;
+  onCheckedIn: () => void;
+  /** No usable answer: it may or may not have been saved. */
+  onLostConnection: () => void;
+  /** Someone else changed the booking: load it again. */
+  onBookingChanged: () => void;
+  /** The new prices, or undefined if they couldn't be loaded. */
+  reloadQuote: () => Promise<CheckInQuote | undefined>;
+};
+
+/** The server's total: this page never adds up money. */
+function totalOf(quote: CheckInQuote, addBreakfast: boolean): string {
+  return (addBreakfast ? quote.total_with_breakfast : null) ?? quote.total;
+}
+
+export function CheckInForm({
+  booking,
+  quote,
+  blocked,
+  onSubmit,
+  onCheckedIn,
+  onLostConnection,
+  onBookingChanged,
+  reloadQuote,
+}: CheckInFormProps) {
+  const { propertyId } = usePropertyAccess();
+  const checkIn = useCheckIn(propertyId);
+  const [addBreakfast, setAddBreakfast] = useState(false);
+  // The amount that was ticked, not just "ticked": if the total changes for
+  // any reason, the tick no longer fits it and goes away.
+  const [paidAmount, setPaidAmount] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
+
+  const total = totalOf(quote, addBreakfast);
+  const paid = paidAmount === total;
+  // isSuccess too: between the answer and leaving, the button must not come back.
+  const busy = checkIn.isPending || checkIn.isSuccess;
+
+  async function submit() {
+    setError(null);
+    onSubmit();
+    try {
+      await checkIn.mutateAsync({
+        bookingId: booking.id,
+        add_breakfast: addBreakfast && quote.total_with_breakfast !== null,
+        amount_paid: total,
+      });
+    } catch (e) {
+      await explain(e);
+      return;
+    }
+    onCheckedIn();
+  }
+
+  async function explain(e: unknown) {
+    // No answer, or a server that broke halfway: it may have been saved.
+    if (!(e instanceof ApiError) || e.status >= 500) {
+      setPaidAmount(null);
+      onLostConnection();
+      return;
+    }
+    switch (e.code) {
+      case "TOTAL_CHANGED": {
+        setPaidAmount(null);
+        const fresh = await reloadQuote();
+        if (fresh !== undefined) {
+          setError(
+            `The total has changed to ${formatMoney(totalOf(fresh, addBreakfast))}. Check the payment again.`,
+          );
+        }
+        return;
+      }
+      case "CABIN_OCCUPIED":
+        setError(
+          <>
+            {booking.cabin.name} still has a guest. Check them out first.{" "}
+            <Link to={`/p/${propertyId}`} className="underline">
+              Go to Today
+            </Link>
+          </>,
+        );
+        return;
+      case "TOO_EARLY":
+        setError(`This stay begins on ${formatDate(booking.check_in)}.`);
+        return;
+      case "STAY_ENDED":
+        setError(`This stay ended on ${formatDate(booking.check_out)}.`);
+        return;
+      case "INVALID_STATUS":
+      case "BOOKING_NOT_FOUND":
+        // The page then says what the booking is now.
+        onBookingChanged();
+        return;
+      default:
+        setError(errorMessage(e));
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+        <dt className="text-gray-600">Guest</dt>
+        <dd className="text-gray-900">{booking.guest.name}</dd>
+        <dt className="text-gray-600">Cabin</dt>
+        <dd className="text-gray-900">{booking.cabin.name}</dd>
+        <dt className="text-gray-600">Dates</dt>
+        <dd className="text-gray-900">
+          {formatDate(booking.check_in)} – {formatDate(booking.check_out)}
+        </dd>
+        <dt className="text-gray-600">Guests</dt>
+        <dd className="text-gray-900">{booking.num_guests}</dd>
+        {quote.total_with_breakfast === null && (
+          <>
+            <dt className="text-gray-600">Breakfast</dt>
+            <dd className="text-gray-900">Included</dd>
+          </>
+        )}
+        <dt className="font-medium text-gray-900">Total</dt>
+        <dd className="font-medium text-gray-900">{formatMoney(total)}</dd>
+      </dl>
+
+      {quote.breakfast_extra !== null && (
+        <Checkbox
+          checked={addBreakfast}
+          disabled={busy}
+          onChange={(checked) => {
+            setAddBreakfast(checked);
+            // Cleared, not only compared: ticking breakfast on and off again
+            // must not bring an old payment tick back.
+            setPaidAmount(null);
+          }}
+        >
+          Add breakfast (+{formatMoney(quote.breakfast_extra)})
+        </Checkbox>
+      )}
+      <Checkbox
+        checked={paid}
+        disabled={busy || blocked}
+        onChange={(checked) => setPaidAmount(checked ? total : null)}
+      >
+        The guest has paid {formatMoney(total)}
+      </Checkbox>
+
+      {error !== null && (
+        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+          {error}
+        </p>
+      )}
+      <div>
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={!paid || busy || blocked}
+          className={primaryButtonClass}
+        >
+          {busy ? "Checking in…" : "Check in"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Checkbox({
+  checked,
+  disabled,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm text-gray-900">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span>{children}</span>
+    </label>
+  );
+}

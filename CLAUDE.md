@@ -33,7 +33,7 @@ Backend (run in backend/):
 - `uv run mypy app tests scripts`: type check
 - `uv run alembic revision --autogenerate -m "create users"`: new migration (ruff runs on it automatically)
 - `uv run alembic upgrade head`: apply migrations (uses DATABASE_URL)
-- `uv run python -m scripts.seed`: demo data, local database only (refuses any other host); safe to run again. Includes 42 bookings at Lakeside Lodge over the next 60 days (dates from today, found again by the "Demo booking NN" key in notes; 4 cancelled, one of them rebooked). Accounts seed-owner/manager/frontdesk/viewer@example.com, password seed-password-1
+- `uv run python -m scripts.seed`: demo data, local database only (refuses any other host). Lakeside Lodge gets 90 days of past stays, a Today page with 3 arrivals (one into an occupied cabin), 2 departures and 4 staying, and 60 days of bookings. Safe to run again: adds only what is missing (bookings by the "Demo booking NNN" key in notes), never undoes what was done in the app. `--reset` deletes EVERY booking of the seed owner's two hotels, also hand-made ones, puts their limits and breakfast price back and rebuilds: use it on a new day. Accounts seed-owner/manager/frontdesk/viewer@example.com, password seed-password-1
 
 Frontend (run in frontend/):
 
@@ -48,7 +48,7 @@ Frontend (run in frontend/):
 
 - Python: snake_case, type hints everywhere, ruff + mypy clean
 - TS: no `any`; components PascalCase, hooks useX
-- Errors: {"error": {"code": "UPPER_SNAKE", "message": "..."}}
+- Errors: {"error": {"code": "UPPER_SNAKE", "message": "..."}}. Anything unexpected is a 500 INTERNAL_ERROR with no details (`unexpected_error_handler`)
 - Money: NUMERIC(10,2) / Decimal, never float. Booking prices are NUMERIC(14,2): many nights add up
 - Every query inside a property filters by property_id
 - Permissions are checked by permission name, never by role name
@@ -109,11 +109,12 @@ Frontend (run in frontend/):
 
 - Week 3: properties, roles, team. Done (PR #2).
 - Week 4: cabins and guests. Done (PR #3).
-- Week 5: bookings (branch: feat/bookings). In progress.
+- Week 5: bookings. Done (PR #4).
+- Week 6: check-in, settings and launch (branch: feat/checkin). In progress.
 
 ## Data
 
-- properties: name, timezone (default UTC), min_nights, max_nights, max_guests_per_booking, breakfast_price Numeric(10,2)/Decimal. CHECKs on nights and price. No slug.
+- properties: name, timezone (default UTC), min_nights, max_nights, max_guests_per_booking, breakfast_price Numeric(10,2)/Decimal, check_in_time/check_out_time (default 15:00/11:00, the hotel's local time, shown but never enforced). CHECKs on nights, price and check_out_time <= check_in_time. No slug.
 - memberships: UNIQUE(user_id, property_id); partial unique index on property_id WHERE role='owner'.
 - invitations: token stored as SHA-256 hash, 7-day expiry, CHECK role <> 'owner', one open invite per (property_id, email).
 - Role column: Enum(Role, native_enum=False, create_constraint=True, values_callable=..., name="role"). Never a native PG enum. Booking status follows the same pattern (name="status").
@@ -171,7 +172,7 @@ Goal: Viewer browses cabins and guests; Front desk edits guests, not cabins; Man
 
 Goal: Front desk books a free cabin; two people booking the same cabin at once get one booking and one clear "just taken" message.
 
-- bookings: stay is generated daterange(check_in, check_out, '[)'). Exclusion constraint ex_bookings_no_overlap (cabin_id =, stay &&) WHERE status <> 'cancelled'; needs btree_gist, created by hand in the migration.
+- bookings: stay is generated daterange(check_in, check_out, '[)'). Exclusion constraint ex_bookings_no_overlap (cabin_id =, stay &&) WHERE status IN ('unconfirmed', 'checked_in') (`HOLDS_CABIN`, also used by availability); needs btree_gist, created by hand in the migration. `uq_bookings_cabin_checked_in` allows one checked-in guest per cabin.
 - Composite FKs (cabin_id, property_id) and (guest_id, property_id), NO ACTION: a cabin/guest with bookings can't be deleted, a property delete still cascades. created_by → users ON DELETE SET NULL.
 - CHECKs: check_out > check_in, num_guests >= 1, cabin_price/extras_price >= 0, total_price = cabin_price + extras_price. Prices are copied onto the booking; cabin_price is for the whole stay.
 - Relationships cabin and guest are viewonly (both FKs share property_id); set the ids directly.
@@ -188,3 +189,26 @@ Goal: Front desk books a free cabin; two people booking the same cabin at once g
 - New booking draft lives in the URL (`useBookingDraft`, `bookingDraftSchema`); changing dates or num_guests clears cabin_id (breakfast keeps it: price only). "Change" removes only the dates; submit compares with the prefill (`sameStay`), so an unchanged stay keeps the cabin. `currentStep(draft)` picks the step. Each step is one history entry (Back = one step back); history state, never the URL, carries the notice ("X was just booked") and the dates form's values for Back. On BOOKING_OVERLAP: drop cached availability, clear cabin_id with replace, keep the guest. Availability: `staleTime: 0, gcTime: 0`; create/cancel invalidate bookings and availability (availability with `refetchType: "none"`: refetching under Confirm drops the just-booked cabin and sends the page back).
 - Bookings page: status/date filters and a cabin chip (cabin_id, set by the Cabins page's "See its bookings" link after CABIN_HAS_BOOKINGS; the chip loads the cabin, "Cabin #id" if that fails). To before From: error next to To, no request, no list. `BookingsTable` is reused on the guest page (no Guest column, no sorting). Links in cells, not clickable rows.
 - Archive guard: `archive_cabin(..., today)` gives 409 CABIN_HAS_BOOKINGS if a booking is checked_in (whatever its dates) or unconfirmed with check_out > today. Checked only when not yet archived, so archiving twice stays a no-op.
+
+## Week 6: check-in, settings and launch (branch: feat/checkin)
+
+- Settings: PATCH /properties/{property_id}. `update_settings` locks the row (FOR NO KEY UPDATE, so new bookings don't wait) with `populate_existing`, then checks the merged values: INVALID_NIGHTS_RANGE, INVALID_CHECK_TIMES.
+- Times: whole minutes, no timezone ("15:00Z" is a 422). The API returns "15:00:00"; the frontend cuts it with `formatTime` (components/times.ts).
+- The settings form sends only fields whose value differs from what it loaded (`changedSettings`, not dirtyFields: "15" equals "15.00"). A save refreshes the property (from the response) and the property list, never `propertyKeys.detail(id)` as a prefix.
+- A page the role may not open shows `Forbidden` (components/Forbidden.tsx), and its nav link is hidden.
+- Race tests: `wait_for_blocked` (tests/locks.py) while a third session holds the row, so both requests are queued in a known order.
+- Today page (/p/:pid): dates and labels use the server's `date`, never `new Date()`. `useToday` refetches every minute; a failed refresh keeps the lists.
+- `propertyKeys.today` is refreshed by create, cancel, check-out and saving settings. `CheckOutButton` asks first and hands errors to its parent (`onProblem`), because after a 409 its row disappears.
+- The fake backend remembers booking writes; `renderAt(path, { lodge: { bookings, today } })` sets the hotel's bookings and date.
+- Check-in page (/p/:pid/checkin/:bookingId): after success it leaves first (`replace`). `useCheckIn` only marks bookings and Today out of date (`refetchType: "none"`), and nothing writes the booking to the cache while the page is open. The booking page shows nothing from the cache (`isFetchedAfterMount`), so it can't offer Check in again.
+- The payment tick stores the amount ticked, so any change of the total removes it. The check-in preview is never cached.
+- No answer or a 5xx during check-in: we don't know if it was saved. The booking is reloaded before another try is allowed.
+- Real moments (checked in, booked) use `formatHotelTime` with the property's timezone.
+- Demo data: `build_plan(today)` (app/services/demo_plan.py) is pure, no session or clock; `scripts/seed.py` saves it through the services with each day's own `today`/`now`. Nothing in the plan is checked in or out on `today` itself.
+- Demo hotel (app/services/demo.py; `DEMO_ENABLED=true`, off by default): the one property whose `demo_built_on` isn't NULL (`uq_properties_one_demo`). Set `demo_built_on` and `users.is_demo` nowhere else. A login rebuilds it if it was built on an earlier UTC day or nobody is left to check in.
+- A rebuild is one transaction and uses no service that commits. It deletes only rows with the demo hotel's property_id, never users or properties, and stops if the Owner isn't an is_demo user. Lock order: `pg_advisory_xact_lock`, the hotel row (FOR NO KEY UPDATE), the cabins. If it fails, the old data stays and the visitor still gets in.
+- A new table with a property_id, or a new setting on properties, must be added to `rebuild` / `HOTEL`.
+- Demo users are shared: reusing an old refresh token doesn't end their other sessions, they can't create properties, and with the demo off their refresh is a 401. Their `@demo.invalid` addresses fail EmailStr, so responses use `str` for emails.
+- ORM bulk inserts need `execution_options={"render_nulls": True}`, or rows with different empty fields become separate INSERTs.
+- Demo frontend (features/demo): the demo buttons go to the hotel's Today through GuestOnly's `setLanding`, not to `from`. `useDemoLogin` sets the landing page before "me", because GuestOnly redirects at that moment.
+- In the demo, a reset gives everything new ids: next to every 404 for a booking, cabin or guest, show `<DemoGone what="..." />` (nothing for real users). Test it with `renderAt(path, { demo: "front_desk" })`; `demo: "logged out"` shows the buttons.

@@ -9,6 +9,9 @@ import type {
   BookingCreate,
   BookingListQuery,
   BookingPage,
+  CheckInInput,
+  CheckInQuote,
+  Today,
 } from "./types";
 
 export const bookingKeys = {
@@ -42,10 +45,20 @@ export function useBookings(propertyId: number, params: BookingListQuery) {
   });
 }
 
-export function useBooking(propertyId: number, bookingId: number) {
+/**
+ * refetchInBackground: false stops the refetch on window focus and reconnect,
+ * for a page that must not change under the user (Check-in).
+ */
+export function useBooking(
+  propertyId: number,
+  bookingId: number,
+  { refetchInBackground = true }: { refetchInBackground?: boolean } = {},
+) {
   return useQuery({
     queryKey: bookingKeys.detail(propertyId, bookingId),
     queryFn: () => apiFetch<Booking>(`${bookingsPath(propertyId)}/${bookingId}`),
+    refetchOnWindowFocus: refetchInBackground,
+    refetchOnReconnect: refetchInBackground,
   });
 }
 
@@ -73,13 +86,27 @@ export function useAvailability(propertyId: number, query: AvailabilityQuery | n
   });
 }
 
-/** A new or cancelled booking changes both the booking lists and what is free. */
+/**
+ * Who arrives, leaves and stays today, by the hotel's date. Asks again every
+ * minute, so two people at the desk see each other's work. (Paused while the
+ * browser tab is in the background; coming back to it asks at once.)
+ */
+export function useToday(propertyId: number) {
+  return useQuery({
+    queryKey: propertyKeys.today(propertyId),
+    queryFn: () => apiFetch<Today>(`${propertyPath(propertyId)}/today`),
+    refetchInterval: 60_000,
+  });
+}
+
+/** A booking made, cancelled or checked out changes the lists, Today and what is free. */
 function useInvalidateBookings(propertyId: number) {
   const queryClient = useQueryClient();
   // Returned, so the mutation waits: the data is fresh when the page moves on.
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: bookingKeys.all(propertyId) }),
+      queryClient.invalidateQueries({ queryKey: propertyKeys.today(propertyId) }),
       // Marked stale, not refetched: the Confirm step still shows its answer,
       // which would now leave out the cabin just booked and send the page back
       // ("isn't available") instead of to the booking. Every later visit
@@ -108,5 +135,51 @@ export function useCancelBooking(propertyId: number) {
     mutationFn: (bookingId: number) =>
       apiFetch<Booking>(`${bookingsPath(propertyId)}/${bookingId}/cancel`, { method: "POST" }),
     onSuccess: invalidate,
+  });
+}
+
+/** 409 INVALID_STATUS unless the guest is checked in. Can't be undone: ask first. */
+export function useCheckOut(propertyId: number) {
+  const invalidate = useInvalidateBookings(propertyId);
+  return useMutation({
+    mutationFn: (bookingId: number) =>
+      apiFetch<Booking>(`${bookingsPath(propertyId)}/${bookingId}/check-out`, { method: "POST" }),
+    // Also after an error: a 409 means someone else changed the booking, and
+    // after a lost connection it may have worked.
+    onSettled: invalidate,
+  });
+}
+
+/** The amounts for check-in. Never cached, like availability: the breakfast price can change. */
+export function useCheckInQuote(propertyId: number, bookingId: number) {
+  return useQuery({
+    // Not under bookingKeys: a change to a booking must not refetch it on the open page.
+    queryKey: [...propertyKeys.detail(propertyId), "check-in-quote", bookingId],
+    queryFn: () => apiFetch<CheckInQuote>(`${bookingsPath(propertyId)}/${bookingId}/check-in`),
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/**
+ * Only marks bookings and Today out of date (refetchType "none"). A refetch
+ * would reach the Check-in page before it is left, and it would answer its own
+ * success with "already checked in". The next page loads fresh data. What is
+ * free doesn't change: the cabin was held, and still is.
+ */
+export function useCheckIn(propertyId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ bookingId, ...input }: CheckInInput & { bookingId: number }) =>
+      apiFetch<Booking>(
+        `${bookingsPath(propertyId)}/${bookingId}/check-in`,
+        jsonRequest("POST", input),
+      ),
+    onSuccess: () =>
+      Promise.all(
+        [bookingKeys.all(propertyId), propertyKeys.today(propertyId)].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey, refetchType: "none" }),
+        ),
+      ),
   });
 }

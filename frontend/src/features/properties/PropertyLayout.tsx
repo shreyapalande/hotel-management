@@ -52,6 +52,9 @@ function LoadedProperty({ propertyId }: { propertyId: number }) {
           <PropertyNavLink to={`/p/${propertyId}/cabins`}>Cabins</PropertyNavLink>
           <PropertyNavLink to={`/p/${propertyId}/guests`}>Guests</PropertyNavLink>
           <PropertyNavLink to={`/p/${propertyId}/members`}>Team</PropertyNavLink>
+          {access.data.permissions.includes("property.settings") && (
+            <PropertyNavLink to={`/p/${propertyId}/settings`}>Settings</PropertyNavLink>
+          )}
         </nav>
         {/* key: switching property starts the pages fresh, so a half-filled
             form or an open "Confirm remove" can't carry over to another property.

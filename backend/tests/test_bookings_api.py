@@ -7,7 +7,7 @@ start failing once it is in the past.
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from decimal import Decimal
 from typing import Any
 
@@ -16,9 +16,17 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api import bookings as bookings_api
+from app.core import dates
 from app.core.dates import today_in
-from app.models import Cabin, Guest, Property, User
-from tests.factories import auth_headers, make_cabin, make_guest, make_property, make_user
+from app.models import BookingStatus, Cabin, Guest, Property, User
+from tests.factories import (
+    auth_headers,
+    make_booking,
+    make_cabin,
+    make_guest,
+    make_property,
+    make_user,
+)
 
 
 @dataclass
@@ -230,6 +238,90 @@ async def test_cancel_then_cancel_again(client: AsyncClient, world: World) -> No
     assert first.json()["cabin"] == created["cabin"]
     assert second.status_code == 409
     assert _error(second) == "INVALID_STATUS"
+
+
+# --- check-in, check-out, today ---
+
+
+@pytest.mark.parametrize(
+    ("method", "action", "body"),
+    [
+        ("GET", "check-in", None),
+        ("POST", "check-in", {"add_breakfast": False, "amount_paid": "200.00"}),
+        ("POST", "check-out", None),
+    ],
+    ids=["quote", "check-in", "check-out"],
+)
+async def test_another_propertys_booking_is_404(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    world: World,
+    method: str,
+    action: str,
+    body: dict[str, Any] | None,
+) -> None:
+    # The same owner has both properties, so only the property filter can refuse.
+    other = await make_property(db_session, world.owner, "Other")
+    today = today_in(other.timezone)
+    status = BookingStatus.CHECKED_IN if action == "check-out" else BookingStatus.UNCONFIRMED
+    booking = await make_booking(
+        db_session,
+        await make_cabin(db_session, other),
+        await make_guest(db_session, other),
+        check_in=today,
+        check_out=today + timedelta(days=2),
+        status=status,
+    )
+    await db_session.commit()
+    h = auth_headers(world.owner)
+
+    response = await client.request(
+        method, f"{world.url}/{booking.id}/{action}", json=body, headers=h
+    )
+
+    assert response.status_code == 404
+    assert _error(response) == "BOOKING_NOT_FOUND"
+    await db_session.refresh(booking)
+    assert booking.status == status
+
+    # The same request in its own property works, so nothing else was wrong.
+    own_url = f"/api/v1/properties/{other.id}/bookings/{booking.id}/{action}"
+    allowed = await client.request(method, own_url, json=body, headers=h)
+    assert allowed.status_code == 200, allowed.text
+
+
+async def test_today_in_new_york_when_it_is_already_tomorrow_in_utc(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fixed = datetime(2027, 3, 10, 2, 0, tzinfo=UTC)  # 9 March, 21:00 in New York
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:  # type: ignore[override]
+            return fixed.astimezone(tz)
+
+    monkeypatch.setattr(dates, "datetime", FixedClock)
+    monkeypatch.setattr(bookings_api, "datetime", FixedClock)
+    world.prop.timezone = "America/New_York"
+    booking = await make_booking(db_session, world.cabin, world.guest)  # from 10 March
+    await db_session.commit()
+    h = auth_headers(world.owner)
+
+    today = await client.get(f"/api/v1/properties/{world.prop.id}/today", headers=h)
+    early = await client.post(
+        f"{world.url}/{booking.id}/check-in",
+        json={"add_breakfast": False, "amount_paid": "200.00"},
+        headers=h,
+    )
+
+    assert today.status_code == 200, today.text
+    assert today.json()["date"] == "2027-03-09"
+    assert today.json()["arrivals"] == []
+    assert early.status_code == 409
+    assert _error(early) == "TOO_EARLY"
 
 
 # --- archive guard ---

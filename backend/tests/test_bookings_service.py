@@ -277,6 +277,29 @@ async def test_a_cancelled_booking_does_not_block_the_cabin(
     assert await _free(db_session, world, date(2027, 3, 10), date(2027, 3, 12)) == ["Cabin 1"]
 
 
+async def test_a_cabin_is_taken_until_check_out_then_free_and_bookable(
+    db_session: AsyncSession, world: World
+) -> None:
+    stay = await make_booking(
+        db_session,
+        world.cabin,
+        world.guest,
+        check_in=date(2027, 3, 10),
+        check_out=date(2027, 3, 13),
+        status=BookingStatus.CHECKED_IN,
+    )
+    assert await _free(db_session, world, date(2027, 3, 10), date(2027, 3, 13)) == []
+
+    stay.status = BookingStatus.CHECKED_OUT
+    await db_session.flush()
+    assert await _free(db_session, world, date(2027, 3, 10), date(2027, 3, 13)) == ["Cabin 1"]
+
+    # A real booking for the same dates: the query and the constraint agree.
+    data = _data(world.cabin, world.guest, check_in=date(2027, 3, 10), check_out=date(2027, 3, 13))
+    booking = await create_booking(db_session, world.prop, world.owner.id, data, TODAY)
+    assert booking.status == BookingStatus.UNCONFIRMED
+
+
 async def test_archived_too_small_and_other_property_cabins_are_left_out(
     db_session: AsyncSession, world: World
 ) -> None:

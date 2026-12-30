@@ -19,6 +19,8 @@ export const propertyKeys = {
   list: () => [...propertyKeys.all, "list"] as const,
   detail: (id: number) => [...propertyKeys.all, id] as const,
   access: (id: number) => [...propertyKeys.detail(id), "me"] as const,
+  /** The Today page's lists (useToday in ./bookings). Here because settings refresh it too. */
+  today: (id: number) => [...propertyKeys.detail(id), "today"] as const,
 };
 
 export function propertyPath(id: number) {
@@ -61,6 +63,12 @@ export function useCreateProperty() {
   });
 }
 
+/**
+ * Refreshes only what settings change. Never invalidate propertyKeys.detail(id)
+ * here: every query of the hotel sits under it, so all would reload. Bookings
+ * keep their copied prices, and availability is never cached (gcTime 0).
+ * The check-in preview depends on breakfast_price, so it is never cached either.
+ */
 export function useUpdatePropertySettings(id: number) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -69,6 +77,12 @@ export function useUpdatePropertySettings(id: number) {
     onSuccess: (property) => {
       // The response is the whole updated property: no refetch needed.
       queryClient.setQueryData(propertyKeys.detail(id), property);
+      return Promise.all([
+        // The name: the page title and the switcher read it from the list.
+        queryClient.invalidateQueries({ queryKey: propertyKeys.list() }),
+        // The timezone: a new one can change the hotel's date.
+        queryClient.invalidateQueries({ queryKey: propertyKeys.today(id) }),
+      ]);
     },
   });
 }
