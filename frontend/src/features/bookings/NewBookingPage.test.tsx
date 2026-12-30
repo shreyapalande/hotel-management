@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { json, queriesTo } from "../../test/fakeBackend";
@@ -28,6 +28,17 @@ function CurrentUrl() {
   return <output data-testid="url">{location.pathname + location.search}</output>;
 }
 const currentUrl = () => screen.getByTestId("url").textContent ?? "";
+
+/** The browser's own Back and Forward, which work even while a save runs. */
+function BrowserButtons() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button onClick={() => void navigate(-1)}>Browser back</button>
+      <button onClick={() => void navigate(1)}>Browser forward</button>
+    </>
+  );
+}
 
 /** The init of every POST /bookings, oldest first. */
 function bookingPosts(fetchMock: ReturnType<typeof renderAt>["fetchMock"]): RequestInit[] {
@@ -225,5 +236,185 @@ describe("New booking from a URL", () => {
 
     await screen.findByRole("button", { name: "Choose Birch" });
     expect(queriesTo(fetchMock, "GET", AVAILABILITY).at(-1)?.get("num_guests")).toBe("1");
+  });
+});
+
+describe("The way back in New booking", () => {
+  const DATES = "check_in=2027-01-05&check_out=2027-01-08&num_guests=2&has_breakfast=true";
+  const SHARED = `${NEW}?${DATES}&cabin_id=2&guest_id=1`;
+  const isDisabled = (name: string) =>
+    screen.getByRole<HTMLButtonElement>("button", { name }).disabled;
+  const draftNow = () => Object.fromEntries(new URLSearchParams(currentUrl().split("?")[1]));
+
+  // A shared link: there is no earlier history entry to go back to.
+  it.each([
+    ["Back to guests", "Choose Ann Archer", { cabin_id: "2" }],
+    ["3. Guest", "Choose Ann Archer", { cabin_id: "2" }],
+    ["2. Cabin", "Choose Cedar", { guest_id: "1" }],
+  ])("%s on a shared Confirm link keeps the other choices", async (button, shows, kept) => {
+    const user = userEvent.setup();
+    renderAt(SHARED, { role: "front_desk", extra: <CurrentUrl /> });
+
+    await screen.findByRole("button", { name: "Confirm booking" });
+    await user.click(screen.getByRole("button", { name: button }));
+
+    expect(await screen.findByRole("button", { name: shows })).toBeTruthy();
+    expect(draftNow()).toEqual({
+      check_in: "2027-01-05",
+      check_out: "2027-01-08",
+      num_guests: "2",
+      has_breakfast: "true",
+      ...kept,
+    });
+  });
+
+  it("goes back one step at a time, up to the bookings", async () => {
+    const user = userEvent.setup();
+    renderAt(SHARED, { role: "front_desk" });
+
+    await user.click(await screen.findByRole("button", { name: "Back to guests" }));
+    await user.click(await screen.findByRole("button", { name: "Back to cabins" }));
+    await user.click(await screen.findByRole("button", { name: "Back to dates" }));
+
+    // The form still has the dates
+    expect((await screen.findByLabelText<HTMLInputElement>("Check-in")).value).toBe("2027-01-05");
+    const link = screen.getByRole("link", { name: "Back to bookings" });
+    expect(link.getAttribute("href")).toBe("/p/1/bookings");
+  });
+
+  it("keeps the cabin and guest from 1. Dates when the stay isn't changed", async () => {
+    const user = userEvent.setup();
+    renderAt(SHARED, { role: "front_desk", extra: <CurrentUrl /> });
+
+    await user.click(await screen.findByRole("button", { name: "1. Dates" }));
+    await user.click(await screen.findByRole("button", { name: "Find cabins" }));
+
+    expect(await screen.findByRole("button", { name: "Confirm booking" })).toBeTruthy();
+    expect(draftNow()).toMatchObject({ cabin_id: "2", guest_id: "1" });
+  });
+
+  it("is a new history entry: the browser's Back returns to Confirm", async () => {
+    const user = userEvent.setup();
+    renderAt(SHARED, { role: "front_desk", extra: <BrowserButtons /> });
+
+    await user.click(await screen.findByRole("button", { name: "Back to guests" }));
+    await screen.findByRole("button", { name: "Choose Ann Archer" });
+    await user.click(screen.getByRole("button", { name: "Browser back" }));
+
+    expect(await screen.findByRole("button", { name: "Confirm booking" })).toBeTruthy();
+  });
+
+  /** Chooses Ann (so there is an entry to go back to), confirms, and holds the answer. */
+  async function saveSlowly() {
+    const user = userEvent.setup();
+    let answer: (response: Response) => void = () => {};
+    renderAt(`${NEW}?${DATES}&cabin_id=2`, {
+      role: "front_desk",
+      extra: (
+        <>
+          <CurrentUrl />
+          <BrowserButtons />
+        </>
+      ),
+      routes: {
+        [`POST ${BOOKINGS}`]: () => new Promise<Response>((resolve) => (answer = resolve)),
+        [`GET ${BOOKINGS}/:bid`]: () => json(200, { ...ANN_AT_CEDAR, id: 3 }),
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Choose Ann Archer" }));
+    await user.click(await screen.findByRole("button", { name: "Confirm booking" }));
+    await screen.findByRole("button", { name: "Booking…" });
+    // act: the answer sets state outside of any user event
+    return { user, reply: (response: Response) => act(async () => answer(response)) };
+  }
+  const created = () => json(201, { ...ANN_AT_CEDAR, id: 3 });
+  const serverDown = () => apiError(500, "INTERNAL_ERROR", "Something went wrong");
+
+  it("can't be used while the booking is saved, and can again after an error", async () => {
+    const { reply } = await saveSlowly();
+    const buttons = ["Back to guests", "1. Dates", "2. Cabin", "3. Guest", "Change"];
+
+    expect(buttons.map(isDisabled)).toEqual(buttons.map(() => true));
+    await reply(serverDown());
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(buttons.map(isDisabled)).toEqual(buttons.map(() => false));
+  });
+
+  it("opens the booking when it's saved after the browser's Back", async () => {
+    const { user, reply } = await saveSlowly();
+
+    await user.click(screen.getByRole("button", { name: "Browser back" }));
+    await screen.findByRole("button", { name: "Choose Ann Archer" });
+    await reply(created());
+
+    expect(await screen.findByText("Unconfirmed")).toBeTruthy();
+    expect(currentUrl()).toBe("/p/1/bookings/3");
+  });
+
+  it.each([
+    ["a server error", serverDown, /couldn't book cedar/i],
+    [
+      "a taken cabin",
+      () => apiError(409, "BOOKING_OVERLAP", "Already booked"),
+      /cedar was just booked/i,
+    ],
+  ])("only shows %s that arrives after the browser's Back", async (_case, failure, message) => {
+    const { user, reply } = await saveSlowly();
+
+    await user.click(screen.getByRole("button", { name: "Browser back" }));
+    await screen.findByRole("button", { name: "Choose Ann Archer" });
+    const before = currentUrl();
+    await reply(failure());
+
+    // Said here, with the step and the draft left alone
+    expect((await screen.findByRole("alert")).textContent).toMatch(message);
+    expect(screen.getByRole("button", { name: "Choose Ann Archer" })).toBeTruthy();
+    expect(currentUrl()).toBe(before);
+  });
+
+  it("shows no old error and no old Booking… back on Confirm", async () => {
+    const { user, reply } = await saveSlowly();
+
+    await user.click(screen.getByRole("button", { name: "Browser back" }));
+    await screen.findByRole("button", { name: "Choose Ann Archer" });
+    await reply(serverDown());
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Browser forward" }));
+
+    expect(await screen.findByRole("button", { name: "Confirm booking" })).toBeTruthy();
+    expect(isDisabled("Confirm booking")).toBe(false);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("forgets an error shown on Confirm after Back and Forward", async () => {
+    const { user, reply } = await saveSlowly();
+
+    await reply(serverDown());
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Browser back" }));
+    await screen.findByRole("button", { name: "Choose Ann Archer" });
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Browser forward" }));
+
+    await screen.findByRole("button", { name: "Confirm booking" });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    ["saved", created],
+    ["refused", () => apiError(409, "BOOKING_OVERLAP", "Already booked")],
+  ])("leaves someone on another page alone when the booking is %s", async (_case, response) => {
+    const { user, reply } = await saveSlowly();
+
+    await user.click(screen.getByRole("link", { name: "Bookings" }));
+    await screen.findByRole("heading", { name: "Bookings" });
+    const before = currentUrl();
+    await reply(response());
+    // Time for a wrong redirect to happen
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(currentUrl()).toBe(before);
+    expect(screen.getByRole("heading", { name: "Bookings" })).toBeTruthy();
   });
 });

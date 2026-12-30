@@ -136,3 +136,12 @@ export function CancelledIcon() {
     </svg>
   );
 }
+
+/** Before the name of the page or step it goes back to. */
+export function BackIcon() {
+  return (
+    <Icon size="size-4">
+      <path d="M19 12H5M11 6l-6 6 6 6" />
+    </Icon>
+  );
+}

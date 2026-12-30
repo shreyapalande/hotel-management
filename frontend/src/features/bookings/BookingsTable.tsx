@@ -45,9 +45,9 @@ export function BookingsTable({
               <th className="py-2 font-medium">Dates</th>
             )}
             {showGuest && <th className="py-2 font-medium">Guest</th>}
-            <th className="py-2 font-medium">Cabin</th>
-            <th className="py-2 text-right font-medium">Nights</th>
             <th className="py-2 font-medium">Status</th>
+            <th className="py-2 font-medium">Cabin</th>
+            <th className="py-2 text-right font-medium max-sm:hidden">Nights</th>
             {sortable ? (
               <SortableHeader label="Total" column="total" sort={sort} onSort={onSort} alignRight />
             ) : (
@@ -59,8 +59,10 @@ export function BookingsTable({
           {bookings.map((booking) => (
             <tr key={booking.id}>
               <td className="py-2 whitespace-nowrap">
+                {/* Two lines on a phone, broken only after the dash. */}
                 <Link to={`/p/${propertyId}/bookings/${booking.id}`} className={listLinkClass}>
-                  {formatDate(booking.check_in)} – {formatDate(booking.check_out)}
+                  {formatDate(booking.check_in)} –{" "}
+                  <span className="max-sm:block">{formatDate(booking.check_out)}</span>
                 </Link>
               </td>
               {showGuest && (
@@ -73,12 +75,12 @@ export function BookingsTable({
                   </Link>
                 </td>
               )}
-              <td className="py-2">{booking.cabin.name}</td>
-              <td className="py-2 text-right tabular-nums">
-                {nightsBetween(booking.check_in, booking.check_out)}
-              </td>
               <td className="py-2">
                 <StatusBadge status={booking.status} />
+              </td>
+              <td className="py-2">{booking.cabin.name}</td>
+              <td className="py-2 text-right tabular-nums max-sm:hidden">
+                {nightsBetween(booking.check_in, booking.check_out)}
               </td>
               <td className="py-2 text-right tabular-nums">{formatMoney(booking.total_price)}</td>
             </tr>

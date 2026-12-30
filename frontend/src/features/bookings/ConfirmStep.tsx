@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
-import { useAvailability, useCreateBooking } from "../../api/bookings";
+import { useAvailability, type useCreateBooking } from "../../api/bookings";
 import { useCabin } from "../../api/cabins";
 import { ApiError } from "../../api/client";
 import { useGuest } from "../../api/guests";
@@ -10,7 +10,6 @@ import { formatDate } from "../../components/dates";
 import { ErrorState } from "../../components/ErrorState";
 import { errorMessage } from "../../components/errorMessage";
 import { Loading } from "../../components/Loading";
-import { errorBoxClass } from "../../components/messageStyles";
 import { formatMoney } from "../../components/money";
 import { TextAreaField } from "../../components/TextAreaField";
 import { useCurrentUser } from "../auth/authContext";
@@ -24,7 +23,18 @@ export type SendBack = {
   gone?: "cabin" | "guest";
 };
 
-type ConfirmStepProps = {
+/** Where the user is when a save is answered: the browser's Back works while it runs. */
+export type Whereabouts = "confirm" | "another step" | "left";
+
+/** The save itself, which belongs to the page: it can outlive this step. */
+type SaveProps = {
+  create: ReturnType<typeof useCreateBooking>;
+  trackUser: () => () => Whereabouts;
+  /** Shown above whichever step is open; null clears it. */
+  onProblem: (message: string | null) => void;
+};
+
+type ConfirmStepProps = SaveProps & {
   query: AvailabilityQuery;
   cabinId: number;
   guestId: number;
@@ -38,7 +48,14 @@ type ConfirmStepProps = {
  * availability answer the cabin step showed, so this page never adds up money,
  * and a cabin_id that isn't free (or doesn't exist) is noticed here.
  */
-export function ConfirmStep({ query, cabinId, guestId, onSendBack, onBooked }: ConfirmStepProps) {
+export function ConfirmStep({
+  query,
+  cabinId,
+  guestId,
+  onSendBack,
+  onBooked,
+  ...save
+}: ConfirmStepProps) {
   const { propertyId } = usePropertyAccess();
   const available = useAvailability(propertyId, query);
   const guest = useGuest(propertyId, guestId);
@@ -88,6 +105,7 @@ export function ConfirmStep({ query, cabinId, guestId, onSendBack, onBooked }: C
       guestName={guest.data.full_name}
       onSendBack={onSendBack}
       onBooked={onBooked}
+      {...save}
     />
   );
 }
@@ -135,6 +153,29 @@ function SendBackNow({
   return <Loading />;
 }
 
+/** The step to go back to after a refused booking, or null if trying again may help. */
+function sendBackFor(error: unknown, cabinName: string): SendBack | null {
+  switch (error instanceof ApiError ? error.code : undefined) {
+    case "BOOKING_OVERLAP":
+      return {
+        step: "cabin",
+        notice: `${cabinName} was just booked for these dates. Pick another cabin.`,
+      };
+    case "CABIN_ARCHIVED":
+      return { step: "cabin", notice: errorMessage(error) };
+    case "CABIN_NOT_FOUND":
+      return { ...NOT_AVAILABLE, gone: "cabin" };
+    case "GUEST_NOT_FOUND":
+      return {
+        step: "guest",
+        notice: "That guest wasn't found. Pick a guest.",
+        gone: "guest",
+      };
+    default:
+      return null;
+  }
+}
+
 function Summary({
   query,
   item,
@@ -142,7 +183,10 @@ function Summary({
   guestName,
   onSendBack,
   onBooked,
-}: {
+  create,
+  trackUser,
+  onProblem,
+}: SaveProps & {
   query: AvailabilityQuery;
   item: AvailabilityItem;
   guestId: number;
@@ -150,14 +194,12 @@ function Summary({
   onSendBack: (sendBack: SendBack) => void;
   onBooked: (booking: Booking) => void;
 }) {
-  const { propertyId } = usePropertyAccess();
-  const create = useCreateBooking(propertyId);
   const [notes, setNotes] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const { cabin, nights, cabin_price, extras_price, total_price } = item;
 
   async function confirm() {
-    setError(null);
+    const whereIsUser = trackUser();
+    onProblem(null);
     try {
       const booking = await create.mutateAsync({
         cabin_id: cabin.id,
@@ -169,37 +211,27 @@ function Summary({
         // Blank is saved as null by the server anyway; leave it out.
         ...(notes.trim() !== "" && { notes }),
       });
-      onBooked(booking);
+      // Not when they've gone to another page: don't pull them away from it.
+      if (whereIsUser() !== "left") {
+        onBooked(booking);
+      }
     } catch (e) {
-      const code = e instanceof ApiError ? e.code : undefined;
-      if (code === "BOOKING_OVERLAP") {
-        onSendBack({
-          step: "cabin",
-          notice: `${cabin.name} was just booked for these dates. Pick another cabin.`,
-        });
-      } else if (code === "CABIN_ARCHIVED") {
-        onSendBack({ step: "cabin", notice: errorMessage(e) });
-      } else if (code === "CABIN_NOT_FOUND") {
-        onSendBack({ ...NOT_AVAILABLE, gone: "cabin" });
-      } else if (code === "GUEST_NOT_FOUND") {
-        onSendBack({
-          step: "guest",
-          notice: "That guest wasn't found. Pick a guest.",
-          gone: "guest",
-        });
+      const user = whereIsUser();
+      if (user === "left") return; // Sending them back would pull them away too.
+      const back = sendBackFor(e, cabin.name);
+      if (user === "another step") {
+        // Only say so: the draft and the step they're on now are theirs.
+        onProblem(back?.notice ?? `Couldn't book ${cabin.name}. ${errorMessage(e)}`);
+      } else if (back !== null) {
+        onSendBack(back);
       } else {
-        setError(errorMessage(e));
+        onProblem(errorMessage(e));
       }
     }
   }
 
   return (
     <div className="flex max-w-lg flex-col gap-6">
-      {error !== null && (
-        <p role="alert" className={errorBoxClass}>
-          {error}
-        </p>
-      )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
         <dt className="text-muted">Guest</dt>
         <dd className="text-ink">{guestName}</dd>
