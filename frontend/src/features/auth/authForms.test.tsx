@@ -250,3 +250,25 @@ describe("register", () => {
     expect(errorOf("Email")).toBeNull();
   });
 });
+
+describe.each([
+  ["/login", "Log in", "Create one", "/register"],
+  ["/register", "Create an account", "Log in", "/login"],
+])("the layout of %s", (path, title, link, target) => {
+  it("has one picture for each width, a plain logo and the link to the other page", async () => {
+    authBackend(newSession());
+    renderApp(path);
+    await screen.findByRole("heading", { name: title });
+
+    // One <img>, so the browser downloads one file
+    const images = document.querySelectorAll("img");
+    expect(images).toHaveLength(1);
+    expect(images[0].getAttribute("alt")).toBe("");
+    expect(images[0].getAttribute("src")).toMatch(/hills\.svg/);
+    const wide = images[0].parentElement?.querySelector("source");
+    expect(wide?.getAttribute("srcset")).toMatch(/hills-tall\.svg/);
+
+    expect(screen.getByText("Cabins").closest("a")).toBeNull();
+    expect(screen.getByRole("link", { name: link }).getAttribute("href")).toBe(target);
+  });
+});

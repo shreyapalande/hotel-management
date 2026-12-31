@@ -110,7 +110,8 @@ Frontend (run in frontend/):
 - Week 3: properties, roles, team. Done (PR #2).
 - Week 4: cabins and guests. Done (PR #3).
 - Week 5: bookings. Done (PR #4).
-- Week 6: check-in, settings and launch (branch: feat/checkin). In progress.
+- Week 6: check-in, settings and launch. Done (PR #5).
+- Redesign: new look for every page, frontend only (branch: feat/redesign). In progress.
 
 ## Data
 
@@ -145,6 +146,20 @@ Frontend (run in frontend/):
 - Hidden buttons are for UX only; the backend is the guard.
 - Logout and a failed refresh call queryClient.clear().
 - RequireAuth keeps pathname + search + hash in `from`.
+- Colours and fonts are `@theme` tokens in src/index.css (`text-ink`, `text-muted`, `border-line` for dividers and tables, `border-field` for inputs, selects and normal buttons). No Tailwind greys, no blue links. The focus outline and the checkbox colour are base rules there.
+- Shared classes in components/: buttonStyles.ts, linkStyles.ts (`textLinkClass` in sentences and on its own, `listLinkClass` in tables and lists), messageStyles.ts (`errorBoxClass`, `noticeBoxClass`, `warningTextClass`), fieldStyles.ts (filters and selects). Don't append a colour class to them: which one wins depends on Tailwind's CSS order.
+- Headings get Newsreader from a base rule: no weight class on them. A page's title uses `pageTitleClass` (components/headingStyles.ts), whatever its level. Fonts are self-hosted in src/assets/fonts, with their OFL licences.
+- Log in and Create account share `AuthFormLayout`: one `<picture>` (hills.svg, hills-tall.svg from lg), never two images with one hidden, because both would be downloaded. The form starts at a distance from the top, not centred: it would jump when the demo list goes. `Brand` is the logo, `HomeLink` the logo as a link. `SlowMessage` (Loading.tsx) shows a line after 3 seconds.
+- Dialogs: end the form with `<DialogActions error={...}>`, pinned to the bottom (sticky). `Modal`'s scroll padding keeps focused fields clear of it. In a form that scrolls, call `showSubmitError` with `focusField: true`.
+- Label/value lists: `DetailList` and `Detail`. A part of a page has a title with `sectionTitleClass`.
+- On the booking page, Check in / Check out come first and Cancel booking last, in the markup too (Tab order).
+- public/favicon.svg is `CabinMarkIcon` with a thicker line: change both together.
+- Tables: `border-forest` under the header, numbers right-aligned with tabular-nums. The columns that matter most come first; what a detail page also shows may be `max-sm:hidden`.
+- `AppLayout` (top bar) and `PropertyLayout` (hotel pages) are sibling routes that share `HomeLink` and `LogoutButton`. `PropertyFrame` renders nav, hotel name, switcher and Log out once each and moves them with CSS: sidebar from lg (1024px), top bar and bottom nav below. No transform, filter, backdrop-filter or contain on its header: the phone nav inside is position: fixed.
+- `--banner-height` and `--phone-nav-height` are set only in src/index.css. Every table goes in `<TableScroll>`.
+- `main` on hotel pages is a grid (margin, content up to 1200px, margin): a page's root element lands in the middle; `data-full-width` plus `col-span-full` spans all three (the picture on Today).
+- Today picks its own button colours through `className` on `CheckInLink` and `CheckOutButton` (only the first "Check out", not the two answers). Its headings read "Arrivals (3)": the visible count is aria-hidden.
+- `CabinPhoto` picks one of six drawings by `id % 6` when there's no photo. It remembers which URL was broken, so it needs no `key`.
 
 ## Test rules
 
@@ -153,8 +168,8 @@ Frontend (run in frontend/):
 
 ## Deferred
 
-- Property delete and ownership transfer: week 6. Email sending: phase 3. Deleting guests: phase 2.
-- Check-in / check-out actions: week 6. Editing a booking (cancel and book again instead) and the `booking.edit_price` permission: phase 2.
+- Property delete and ownership transfer: later, not planned yet. Email sending: phase 3. Deleting guests: phase 2.
+- Editing a booking (cancel and book again instead) and the `booking.edit_price` permission: phase 2.
 
 ## Cabins and guests (week 4)
 
@@ -187,6 +202,7 @@ Goal: Front desk books a free cabin; two people booking the same cabin at once g
 - Cancel: only unconfirmed (past no-shows too), row locked; otherwise 409 INVALID_STATUS.
 - Frontend dates: plain dates ("YYYY-MM-DD") stay strings; show them with `formatDate`, do arithmetic with `addDays`/`nightsBetween` (components/dates.ts, all UTC). Timestamps use `formatTimestamp`. Vitest runs in TZ=America/New_York (vite.config.ts) so local-time mistakes fail.
 - New booking draft lives in the URL (`useBookingDraft`, `bookingDraftSchema`); changing dates or num_guests clears cabin_id (breakfast keeps it: price only). "Change" removes only the dates; submit compares with the prefill (`sameStay`), so an unchanged stay keeps the cabin. `currentStep(draft)` picks the step. Each step is one history entry (Back = one step back); history state, never the URL, carries the notice ("X was just booked") and the dates form's values for Back. On BOOKING_OVERLAP: drop cached availability, clear cabin_id with replace, keep the guest. Availability: `staleTime: 0, gcTime: 0`; create/cancel invalidate bookings and availability (availability with `refetchType: "none"`: refetching under Confirm drops the just-booked cabin and sends the page back).
+- Going back in New booking: `goTo(step)` drops only that step's choice and adds a history entry, never `navigate(-1)` (a shared link has nothing to go back to). Back, the step buttons and Change are disabled while saving, but the browser's Back isn't: the save lives in the page, and `trackUser()` says where the user is when the answer comes. On another step: open the booking, or only show the error. On another page: do nothing.
 - Bookings page: status/date filters and a cabin chip (cabin_id, set by the Cabins page's "See its bookings" link after CABIN_HAS_BOOKINGS; the chip loads the cabin, "Cabin #id" if that fails). To before From: error next to To, no request, no list. `BookingsTable` is reused on the guest page (no Guest column, no sorting). Links in cells, not clickable rows.
 - Archive guard: `archive_cabin(..., today)` gives 409 CABIN_HAS_BOOKINGS if a booking is checked_in (whatever its dates) or unconfirmed with check_out > today. Checked only when not yet archived, so archiving twice stays a no-op.
 

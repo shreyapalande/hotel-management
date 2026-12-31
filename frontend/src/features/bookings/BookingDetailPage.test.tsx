@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { bookingKeys } from "../../api/bookings";
 import type { Booking, Role } from "../../api/types";
+import { buttonClass, emberOutlineButtonClass } from "../../components/buttonStyles";
 import { json } from "../../test/fakeBackend";
 import {
   ANN_AT_CEDAR,
@@ -108,6 +109,29 @@ describe("Check in and check out on the booking", () => {
 
     expect(screen.queryByRole("link", { name: "Check in" }) !== null).toBe(checkIn);
     expect(screen.queryByRole("button", { name: "Check out" }) !== null).toBe(checkOut);
+  });
+
+  it("puts Check in before the details and Cancel booking after them", async () => {
+    renderAt(DETAIL, { role: "manager", lodge: { bookings: [ANN_AT_CEDAR], today: "2027-01-05" } });
+
+    const checkIn = await screen.findByRole("link", { name: "Check in" });
+    const guest = screen.getByRole("link", { name: "Ann Archer" });
+    const cancel = screen.getByRole("button", { name: "Cancel booking" });
+    // The order in the page is the order of the Tab key.
+    const inOrder = [...document.querySelectorAll("a, button")].filter((e) =>
+      [checkIn, guest, cancel].includes(e as HTMLElement),
+    );
+    expect(inOrder).toEqual([checkIn, guest, cancel]);
+  });
+
+  it.each([
+    ["still has nights left", "2027-01-07", buttonClass],
+    ["leaves today", "2027-01-08", emberOutlineButtonClass],
+    ["is overdue", "2027-01-09", emberOutlineButtonClass],
+  ])("Check out has Today's look when the guest %s", async (_case, today, look) => {
+    renderAt(DETAIL, { role: "front_desk", lodge: { bookings: [staying], today } });
+
+    expect((await screen.findByRole("button", { name: "Check out" })).className).toBe(look);
   });
 
   it("checks out, and shows the times on the hotel's clock", async () => {

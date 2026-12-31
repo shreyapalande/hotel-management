@@ -1,1 +1,110 @@
 @import "tailwindcss";
+
+/* Fonts from Google Fonts, hosted here (licences: assets/fonts/*-OFL.txt).
+   Each file is a variable font: one download covers every weight listed.
+   latin-ext (names like "Łukasz") is downloaded only when a page needs it. */
+@font-face {
+  font-family: "Newsreader";
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("./assets/fonts/newsreader-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Newsreader";
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("./assets/fonts/newsreader-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./assets/fonts/hanken-grotesk-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./assets/fonts/hanken-grotesk-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  --font-sans: "Hanken Grotesk", system-ui, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+
+  --color-forest: #17342b; /* sidebar, Check in, focus outline */
+  --color-forest-light: #28493e; /* the current page in the sidebar */
+  --color-ink: #18231f; /* text */
+  --color-muted: #59665f; /* secondary text */
+  --color-line: #dde3df; /* dividers and tables */
+  --color-field: #7d8b84; /* borders of inputs, selects and normal buttons */
+  --color-checked-in: #2f7a5b; /* the dot of a checked-in booking */
+  --color-ember: #b9501c; /* main button */
+  --color-ember-dark: #a8420f; /* orange text: links */
+
+  /* Heading tints */
+  --color-arrivals: #e1eee6;
+  --color-departures: #fbe6d8;
+  --color-staying: #f0f2f1; /* also hovered buttons and the role badge */
+}
+
+@layer base {
+  /* The one place for these two heights: DemoBanner and PropertyLayout read them.
+     Without a banner, and on phones, where it scrolls away, there's nothing to
+     leave room for. */
+  :root {
+    --banner-height: 0rem;
+    --phone-nav-height: 3.5rem;
+
+    @variant lg {
+      &:has([data-demo-banner]) {
+        --banner-height: 2.25rem;
+      }
+    }
+  }
+
+  /* A focused field scrolls to where the pinned banner or nav doesn't hide it. */
+  html {
+    scroll-padding-top: var(--banner-height);
+
+    @variant max-lg {
+      scroll-padding-bottom: calc(var(--phone-nav-height) + 1rem);
+    }
+  }
+
+  body {
+    @apply text-ink;
+  }
+
+  /* Everything the Tab key reaches. Utilities can still change it, e.g. white on forest. */
+  :focus-visible {
+    outline: 2px solid var(--color-forest);
+    outline-offset: 2px;
+  }
+
+  /* Not the browser's blue. */
+  input[type="checkbox"] {
+    accent-color: var(--color-forest);
+  }
+
+  /* Section and dialog titles. A page's title uses pageTitleClass instead. */
+  h1,
+  h2,
+  h3 {
+    @apply font-serif font-medium;
+  }
+}

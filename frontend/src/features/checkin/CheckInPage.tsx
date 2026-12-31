@@ -8,7 +8,10 @@ import { formatDate } from "../../components/dates";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
 import { Forbidden } from "../../components/Forbidden";
+import { pageTitleClass } from "../../components/headingStyles";
+import { textLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
+import { noticeBoxClass } from "../../components/messageStyles";
 import { BookingNotFound } from "../bookings/BookingNotFound";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { CheckInForm } from "./CheckInForm";
@@ -57,12 +60,12 @@ function CheckIn({ bookingId }: { bookingId: number }) {
   }
 
   return (
-    <section aria-labelledby="checkin-title" className="flex max-w-lg flex-col gap-4">
-      <h2 id="checkin-title" className="text-xl font-semibold text-gray-900">
+    <section aria-labelledby="checkin-title" className="flex max-w-lg flex-col gap-6">
+      <h2 id="checkin-title" className={pageTitleClass}>
         Check in
       </h2>
       {notice !== null && (
-        <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+        <p role="alert" className={noticeBoxClass}>
           {notice}
         </p>
       )}
@@ -90,10 +93,7 @@ function CheckIn({ bookingId }: { bookingId: number }) {
     if (refusal !== null) {
       return (
         <EmptyState title={refusal}>
-          <Link
-            to={`/p/${propertyId}/bookings/${bookingId}`}
-            className="text-blue-700 hover:underline"
-          >
+          <Link to={`/p/${propertyId}/bookings/${bookingId}`} className={textLinkClass}>
             See the booking
           </Link>
         </EmptyState>

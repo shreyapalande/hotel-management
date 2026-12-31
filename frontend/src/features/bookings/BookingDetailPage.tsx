@@ -1,16 +1,25 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { useBooking, useCancelBooking, useToday } from "../../api/bookings";
 import { ApiError } from "../../api/client";
 import { useProperty } from "../../api/properties";
 import type { Booking } from "../../api/types";
-import { buttonClass } from "../../components/buttonStyles";
+import {
+  buttonClass,
+  dangerButtonClass,
+  emberOutlineButtonClass,
+  forestButtonClass,
+} from "../../components/buttonStyles";
 import { formatDate, nightsBetween } from "../../components/dates";
+import { Detail, DetailList } from "../../components/DetailList";
 import { ErrorState } from "../../components/ErrorState";
 import { errorMessage } from "../../components/errorMessage";
 import { formatHotelTime } from "../../components/formatTimestamp";
+import { pageTitleClass } from "../../components/headingStyles";
+import { listLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
+import { errorBoxClass } from "../../components/messageStyles";
 import { formatMoney } from "../../components/money";
 import { formatTime } from "../../components/times";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
@@ -55,24 +64,15 @@ function BookingDetail({ bookingId }: { bookingId: number }) {
   return (
     <section aria-labelledby="booking-title">
       <BookingsLink />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h2
-          id="booking-title"
-          className="flex items-center gap-3 text-xl font-semibold text-gray-900"
-        >
-          {data.cabin.name}, {formatDate(data.check_in)} – {formatDate(data.check_out)}
-          <StatusBadge status={data.status} />
-        </h2>
-        <CancelBooking booking={data} onConflict={() => void booking.refetch()} />
-      </div>
+      <h2 id="booking-title" className={`mb-4 flex flex-wrap items-center gap-3 ${pageTitleClass}`}>
+        {data.cabin.name}, {formatDate(data.check_in)} – {formatDate(data.check_out)}
+        <StatusBadge status={data.status} />
+      </h2>
       <DeskActions booking={data} />
 
-      <dl className="grid max-w-xl grid-cols-[8rem_1fr] gap-x-4 gap-y-2 text-sm">
+      <DetailList>
         <Detail label="Guest">
-          <Link
-            to={`/p/${propertyId}/guests/${data.guest.id}`}
-            className="text-blue-700 hover:underline"
-          >
+          <Link to={`/p/${propertyId}/guests/${data.guest.id}`} className={listLinkClass}>
             {data.guest.name}
           </Link>
         </Detail>
@@ -93,8 +93,8 @@ function BookingDetail({ bookingId }: { bookingId: number }) {
         <Detail label="Breakfast">
           {data.has_breakfast ? formatMoney(data.extras_price) : "Not included"}
         </Detail>
-        <Detail label="Total">
-          <span className="font-medium">{formatMoney(data.total_price)}</span>
+        <Detail label="Total" strong>
+          {formatMoney(data.total_price)}
         </Detail>
         <Detail label="Paid">{data.is_paid ? "Yes" : "No"}</Detail>
         {/* pre-line: notes keep their line breaks. */}
@@ -113,7 +113,12 @@ function BookingDetail({ bookingId }: { bookingId: number }) {
             />
           </>
         )}
-      </dl>
+      </DetailList>
+
+      {/* Last, also for the Tab key: Check in and Check out are what the page is for. */}
+      <div className="mt-8">
+        <CancelBooking booking={data} onConflict={() => void booking.refetch()} />
+      </div>
     </section>
   );
 }
@@ -130,25 +135,27 @@ function DeskActions({ booking }: { booking: Booking }) {
   const message = asking && booking.status === "checked_out" ? alreadyCheckedOut(booking) : problem;
 
   return (
-    <div className="mb-4 flex flex-col items-start gap-2">
+    <div className="mb-6 flex flex-col items-start gap-2 empty:hidden">
       {message !== null && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className={errorBoxClass}>
           {message}
         </p>
       )}
       {today.data !== undefined && (
         <>
-          <CheckInLink booking={booking} today={today.data.date} />
+          <CheckInLink booking={booking} today={today.data.date} className={forestButtonClass} />
           <CheckOutButton
             booking={booking}
             today={today.data.date}
             onProblem={setProblem}
             onAsking={setAsking}
+            // As on Today: it stands out only for who leaves today or is overdue.
+            className={booking.check_out <= today.data.date ? emberOutlineButtonClass : buttonClass}
           />
         </>
       )}
       {today.data === undefined && today.isError && (
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-muted">
           Couldn&apos;t load the hotel&apos;s date, so check-in and check-out aren&apos;t offered.
         </p>
       )}
@@ -172,7 +179,7 @@ function CancelBooking({ booking, onConflict }: { booking: Booking; onConflict: 
     return cancel.isError ? <CancelError error={cancel.error} /> : null;
   }
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="flex flex-col items-start gap-2">
       {cancel.isError && <CancelError error={cancel.error} />}
       {confirming ? (
         <span className="inline-flex gap-2">
@@ -187,7 +194,7 @@ function CancelBooking({ booking, onConflict }: { booking: Booking; onConflict: 
                 onError: onConflict,
               })
             }
-            className={`${buttonClass} border-red-300 text-red-700`}
+            className={dangerButtonClass}
           >
             {cancel.isPending ? "Cancelling…" : "Confirm cancel"}
           </button>
@@ -211,7 +218,7 @@ function CancelBooking({ booking, onConflict }: { booking: Booking; onConflict: 
 
 function CancelError({ error }: { error: unknown }) {
   return (
-    <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+    <p role="alert" className={errorBoxClass}>
       {errorMessage(error)}
     </p>
   );
@@ -219,13 +226,4 @@ function CancelError({ error }: { error: unknown }) {
 
 function Moment({ label, at, timeZone }: { label: string; at: string | null; timeZone: string }) {
   return at === null ? null : <Detail label={label}>{formatHotelTime(at, timeZone)}</Detail>;
-}
-
-function Detail({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="font-medium text-gray-600">{label}</dt>
-      <dd className="text-gray-900">{children}</dd>
-    </>
-  );
 }

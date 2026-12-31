@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { Spinner } from "./Spinner";
 
 export const SLOW_AFTER_MS = 3000;
 
@@ -10,26 +12,25 @@ type LoadingProps = {
 };
 
 export function Loading({ label = "Loading…", slowMessage }: LoadingProps) {
+  return (
+    // role="status" makes screen readers announce the text, also when it changes.
+    <div role="status" className="flex flex-col items-center gap-3 p-8 text-muted">
+      <Spinner />
+      <p>{label}</p>
+      {slowMessage !== undefined && <SlowMessage>{slowMessage}</SlowMessage>}
+    </div>
+  );
+}
+
+/** Appears SLOW_AFTER_MS after it is rendered. Put it inside a role="status". */
+export function SlowMessage({ children }: { children: ReactNode }) {
   const [isSlow, setIsSlow] = useState(false);
 
   // A timer, not a fetch: effects are fine for this.
   useEffect(() => {
-    if (slowMessage === undefined) {
-      return;
-    }
     const timer = setTimeout(() => setIsSlow(true), SLOW_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [slowMessage]);
+  }, []);
 
-  return (
-    // role="status" makes screen readers announce the text, also when it changes.
-    <div role="status" className="flex flex-col items-center gap-3 p-8 text-gray-600">
-      <span
-        aria-hidden="true"
-        className="size-6 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700"
-      />
-      <p>{label}</p>
-      {isSlow && <p className="text-sm">{slowMessage}</p>}
-    </div>
-  );
+  return isSlow ? <p className="text-sm">{children}</p> : null;
 }

@@ -1,7 +1,13 @@
 import { useDemoStatus } from "../../api/auth";
 import type { Role } from "../../api/types";
-import { buttonClass } from "../../components/buttonStyles";
+import { listRowButtonClass } from "../../components/buttonStyles";
 import { errorMessage } from "../../components/errorMessage";
+import { sectionTitleClass } from "../../components/headingStyles";
+import { ForwardIcon } from "../../components/icons";
+import { textLinkClass } from "../../components/linkStyles";
+import { SlowMessage } from "../../components/Loading";
+import { errorBoxClass } from "../../components/messageStyles";
+import { Spinner } from "../../components/Spinner";
 import { roleLabel } from "../properties/roles";
 
 /** The role a visitor most likely wants to try first. */
@@ -29,13 +35,13 @@ export function DemoLogin({ opening, disabled, error, onChoose }: DemoLoginProps
   if (status.data === undefined && status.isError) {
     // Small and without role="alert": the normal login doesn't need the demo.
     return (
-      <p className="mt-8 border-t border-gray-200 pt-6 text-sm text-gray-600">
+      <p className="mt-8 border-t border-line pt-6 text-sm text-muted">
         Couldn&apos;t check whether the demo is available.{" "}
         <button
           type="button"
           onClick={() => void status.refetch()}
           disabled={status.isFetching}
-          className="underline"
+          className={textLinkClass}
         >
           Try again
         </button>
@@ -48,36 +54,52 @@ export function DemoLogin({ opening, disabled, error, onChoose }: DemoLoginProps
 
   const waking = status.data === undefined;
   return (
-    <section aria-labelledby="demo-title" className="mt-8 border-t border-gray-200 pt-6">
-      <h2 id="demo-title" className="font-medium text-gray-900">
+    <section aria-labelledby="demo-title" className="mt-8 border-t border-line pt-6">
+      <h2 id="demo-title" className={sectionTitleClass}>
         Or try the demo, no account needed
       </h2>
-      {/* Always there, so screen readers announce it when its text changes. */}
-      <p role="status" className="mt-1 text-sm text-gray-600">
-        {waking && "Waking up the server…"}
-        {opening !== null && "Preparing the demo hotel. This can take a few seconds…"}
-      </p>
+      {/* Always there, so screen readers announce it when its text changes. One line
+          is kept free for it: the rows mustn't move just when they can be clicked. */}
+      <div role="status" className="mt-1 min-h-5 text-sm">
+        {waking && (
+          <>
+            <div className="flex items-center gap-2">
+              <Spinner size="size-4" />
+              <p>Waking up the server…</p>
+            </div>
+            <SlowMessage>This can take up to a minute the first time.</SlowMessage>
+          </>
+        )}
+        {opening !== null && <p>Preparing the demo hotel. This can take a few seconds…</p>}
+      </div>
       {error !== null && opening === null && (
-        <p role="alert" className="mt-2 rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className={`mt-2 ${errorBoxClass}`}>
           {errorMessage(error)}
         </p>
       )}
-      <div className="mt-3 flex flex-col gap-2">
+      <ul className="mt-2 divide-y divide-line border-y border-line">
         {DEMO_ROLES.map(({ role, does }) => (
-          <button
-            key={role}
-            type="button"
-            onClick={() => onChoose(role)}
-            disabled={waking || disabled || opening !== null}
-            className={`${buttonClass} text-left`}
-          >
-            <span className="block font-medium text-gray-900">
-              {opening === role ? "Opening the demo…" : `Try as ${roleLabel[role]}`}
-            </span>{" "}
-            <span className="block text-gray-600">{does}</span>
-          </button>
+          <li key={role}>
+            <button
+              type="button"
+              onClick={() => onChoose(role)}
+              disabled={waking || disabled || opening !== null}
+              // The one being opened doesn't fade with the others.
+              className={`${listRowButtonClass} ${opening === role ? "" : "disabled:opacity-50"}`}
+            >
+              <span className="flex-1">
+                <span className="block font-bold group-enabled:group-hover:underline">
+                  {opening === role ? "Opening the demo…" : `Try as ${roleLabel[role]}`}
+                </span>{" "}
+                <span className="block text-muted">{does}</span>
+              </span>
+              <span className="flex text-ember">
+                {opening === role ? <Spinner size="size-5" /> : <ForwardIcon />}
+              </span>
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

@@ -13,6 +13,9 @@ export const FORM_ERROR = "root.server";
  * - `fieldCodes`: errors that belong to one field, e.g. {EMAIL_TAKEN: "email"}.
  * - Anything else (wrong password, 5xx, offline) goes above the form.
  *
+ * `focusField` moves to the first field with an error, as React Hook Form does for
+ * the schema's own errors: for a form that scrolls, where it may be out of sight.
+ *
  * React Hook Form clears root errors on the next submit, and a field's error
  * when that field is validated again.
  */
@@ -21,11 +24,12 @@ export function showSubmitError<T extends FieldValues>(
   setError: UseFormSetError<T>,
   fieldNames: readonly Path<T>[],
   fieldCodes: Readonly<Record<string, Path<T>>> = {},
+  { focusField = false } = {},
 ): void {
   if (error instanceof ApiError) {
     const field = fieldCodes[error.code];
     if (field !== undefined) {
-      setError(field, { type: "server", message: error.message });
+      setError(field, { type: "server", message: error.message }, { shouldFocus: focusField });
       return;
     }
 
@@ -33,7 +37,11 @@ export function showSubmitError<T extends FieldValues>(
     for (const name of fieldNames) {
       const message = error.fields[name];
       if (message !== undefined) {
-        setError(name, { type: "server", message });
+        setError(
+          name,
+          { type: "server", message },
+          { shouldFocus: focusField && !shownUnderAField },
+        );
         shownUnderAField = true;
       }
     }

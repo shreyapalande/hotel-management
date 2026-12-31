@@ -4,10 +4,12 @@ import { useAvailability } from "../../api/bookings";
 import { useCabins } from "../../api/cabins";
 import { ApiError } from "../../api/client";
 import type { AvailabilityQuery } from "../../api/types";
-import { buttonClass, rowButtonClass } from "../../components/buttonStyles";
+import { buttonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
+import { textLinkClass } from "../../components/linkStyles";
 import { Loading } from "../../components/Loading";
+import { errorBoxClass } from "../../components/messageStyles";
 import { formatMoney } from "../../components/money";
 import { CabinPhoto } from "../cabins/CabinPhoto";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
@@ -32,7 +34,7 @@ export function CabinStep({ query, onChoose, onChangeDates }: CabinStepProps) {
     if (available.error instanceof ApiError && available.error.status === 422) {
       return (
         <div role="alert" className="flex flex-col items-start gap-3">
-          <p className="text-red-700">{available.error.message}</p>
+          <p className={errorBoxClass}>{available.error.message}</p>
           <button type="button" onClick={onChangeDates} className={buttonClass}>
             Change dates
           </button>
@@ -46,26 +48,30 @@ export function CabinStep({ query, onChoose, onChangeDates }: CabinStepProps) {
   }
 
   return (
-    <ul className="flex flex-col divide-y divide-gray-200">
+    // As many columns of 270px as fit. min(100%, ...): one narrower column on a very small screen.
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-x-6 gap-y-8">
       {available.data.map(({ cabin, nights, extras_price, total_price }) => (
-        <li key={cabin.id} className="flex items-center gap-4 py-3">
-          <CabinPhoto url={cabin.image_url} name={cabin.name} />
-          <div className="flex-1">
-            <p className="font-medium text-gray-900">{cabin.name}</p>
-            <p className="text-sm text-gray-600">Sleeps up to {cabin.max_capacity}</p>
-          </div>
-          <div className="text-right">
-            <p className="font-medium text-gray-900">{formatMoney(total_price)}</p>
-            <p className="text-sm text-gray-600">
-              {nights === 1 ? "1 night" : `${nights} nights`}
-              {Number(extras_price) > 0 && ", breakfast included"}
-            </p>
+        <li key={cabin.id} className="flex flex-col gap-3">
+          <CabinPhoto id={cabin.id} url={cabin.image_url} name={cabin.name} size="large" />
+          {/* flex-1: the Choose buttons of one row line up, however long the names. */}
+          <div className="flex flex-1 flex-col gap-1">
+            <div className="flex items-baseline justify-between gap-3 font-serif text-xl font-medium">
+              <p className="min-w-0 wrap-anywhere">{cabin.name}</p>
+              <p className="shrink-0">{formatMoney(total_price)}</p>
+            </div>
+            <div className="flex flex-wrap justify-between gap-x-3 text-sm text-muted">
+              <p>Sleeps up to {cabin.max_capacity}</p>
+              <p>
+                {nights === 1 ? "1 night" : `${nights} nights`}
+                {Number(extras_price) > 0 && ", breakfast included"}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => onChoose(cabin.id)}
             aria-label={`Choose ${cabin.name}`}
-            className={rowButtonClass}
+            className={`${buttonClass} w-full`}
           >
             Choose
           </button>
@@ -89,7 +95,7 @@ function NoFreeCabins({ onChangeDates }: { onChangeDates: () => void }) {
     return (
       <EmptyState title="This property has no cabins yet">
         {canEditCabins && (
-          <Link to={`/p/${propertyId}/cabins`} className="text-blue-700 underline">
+          <Link to={`/p/${propertyId}/cabins`} className={textLinkClass}>
             Add a cabin
           </Link>
         )}

@@ -3,19 +3,20 @@ import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { useCreateInvitation, useInvitations, useRevokeInvitation } from "../../api/invitations";
+import { buttonClass, primaryButtonClass, rowButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
+import { filterControlClass } from "../../components/fieldStyles";
 import { errorMessage } from "../../components/errorMessage";
 import { showSubmitError } from "../../components/formErrors";
+import { sectionTitleClass } from "../../components/headingStyles";
 import { Loading } from "../../components/Loading";
+import { errorBoxClass } from "../../components/messageStyles";
 import { TextField } from "../../components/TextField";
 import { RoleBadge } from "../properties/RoleBadge";
 import { usePropertyAccess } from "../properties/propertyContext";
 import { roleLabel } from "../properties/roles";
 import { inviteSchema } from "./schemas";
-
-const buttonClass =
-  "rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50";
 
 /** Rendered only for members with member.invite. */
 export function InviteSection() {
@@ -25,7 +26,7 @@ export function InviteSection() {
 
   return (
     <section className="flex flex-col gap-6">
-      <h2 className="text-lg font-medium text-gray-900">Invite someone</h2>
+      <h2 className={sectionTitleClass}>Invite someone</h2>
       <InviteForm onCreated={setCreated} />
       {created !== null && <InviteLink key={created.link} {...created} />}
       <OpenInvitations />
@@ -69,7 +70,7 @@ function InviteForm({ onCreated }: { onCreated: (c: { email: string; link: strin
   return (
     <form onSubmit={onSubmit} noValidate className="flex max-w-sm flex-col gap-4">
       {formError !== undefined && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className={errorBoxClass}>
           {formError}
         </p>
       )}
@@ -81,14 +82,10 @@ function InviteForm({ onCreated }: { onCreated: (c: { email: string; link: strin
         {...register("email")}
       />
       <div className="flex flex-col gap-1">
-        <label htmlFor={roleId} className="text-sm font-medium text-gray-900">
+        <label htmlFor={roleId} className="text-sm font-medium text-ink">
           Role
         </label>
-        <select
-          id={roleId}
-          className="rounded-md border border-gray-300 px-3 py-2"
-          {...register("role")}
-        >
+        <select id={roleId} className={filterControlClass} {...register("role")}>
           {assignable_roles.map((role) => (
             <option key={role} value={role}>
               {roleLabel[role]}
@@ -96,11 +93,7 @@ function InviteForm({ onCreated }: { onCreated: (c: { email: string; link: strin
           ))}
         </select>
       </div>
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className="rounded-md bg-gray-900 px-3 py-2 font-medium text-white hover:bg-gray-700 disabled:opacity-50"
-      >
+      <button type="submit" disabled={isSubmitting} className={primaryButtonClass}>
         {isSubmitting ? "Inviting…" : "Create invite link"}
       </button>
     </form>
@@ -121,8 +114,8 @@ function InviteLink({ email, link }: { email: string; link: string }) {
   }
 
   return (
-    <div className="flex max-w-xl flex-col gap-2 rounded-md border border-green-200 bg-green-50 p-4 text-sm">
-      <label htmlFor={linkId} className="text-gray-900">
+    <div className="flex max-w-xl flex-col gap-2 rounded-md border border-checked-in bg-arrivals p-4 text-sm">
+      <label htmlFor={linkId} className="text-ink">
         Send this link to <strong>{email}</strong>. It's shown only this once.
       </label>
       <div className="flex gap-2">
@@ -131,14 +124,14 @@ function InviteLink({ email, link }: { email: string; link: string }) {
           readOnly
           value={link}
           onFocus={(event) => event.target.select()}
-          className="flex-1 rounded-md border border-gray-300 bg-white px-2 py-1"
+          className="min-w-0 flex-1 rounded-md border border-field bg-white px-3 py-2"
         />
         <button type="button" onClick={() => void onCopy()} className={buttonClass}>
           {copy === "copied" ? "Copied" : "Copy"}
         </button>
       </div>
       {copy === "failed" && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className={errorBoxClass}>
           Couldn't copy. Select the link and copy it yourself.
         </p>
       )}
@@ -160,30 +153,33 @@ function OpenInvitations() {
 
   return (
     <div>
-      <h3 className="mb-2 font-medium text-gray-900">Open invitations</h3>
+      <h3 className="mb-2 text-lg">Open invitations</h3>
       {revoke.error !== null && (
-        <p role="alert" className="mb-2 rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className={`mb-2 ${errorBoxClass}`}>
           {errorMessage(revoke.error)}
         </p>
       )}
       {invitations.data.length === 0 ? (
         <EmptyState title="No open invitations" />
       ) : (
-        <ul className="divide-y divide-gray-100 text-sm">
+        <ul className="divide-y divide-line text-sm">
           {invitations.data.map((invitation) => {
             const revoking = revoke.isPending && revoke.variables === invitation.id;
             return (
-              <li key={invitation.id} className="flex items-center justify-between gap-4 py-2">
-                <span className="flex items-center gap-2">
+              <li
+                key={invitation.id}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2"
+              >
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 wrap-anywhere">
                   {invitation.email} <RoleBadge role={invitation.role} />
                 </span>
-                <span className="flex items-center gap-3 text-gray-600">
+                <span className="flex items-center gap-3 text-muted">
                   Expires {new Date(invitation.expires_at).toLocaleDateString()}
                   <button
                     type="button"
                     disabled={revoking}
                     onClick={() => revoke.mutate(invitation.id)}
-                    className={buttonClass}
+                    className={rowButtonClass}
                   >
                     {revoking ? "Revoking… " : "Revoke "}
                     <span className="sr-only">invitation for {invitation.email}</span>

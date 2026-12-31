@@ -4,6 +4,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Booking, User } from "../../api/types";
+import { SLOW_AFTER_MS } from "../../components/Loading";
 import { ADA, ADA_PASSWORD, DEMO, gate, ME } from "../../test/authBackend";
 import {
   afterPendingCallbacks,
@@ -139,6 +140,33 @@ describe("demo buttons on the login page", () => {
   });
 });
 
+describe("Waking up the server…", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("gets a second line after 3 seconds, until the server answers", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const SLOW = "This can take up to a minute the first time.";
+    const status = gate();
+    const { session } = renderAt("/login", { demo: "logged out" });
+    session.demoStatusDone = status.done;
+
+    await screen.findByText("Waking up the server…");
+    // Not SLOW_AFTER_MS - 1: the clock also runs by itself here.
+    await act(() => vi.advanceTimersByTimeAsync(SLOW_AFTER_MS - 1000));
+    expect(screen.queryByText(SLOW)).toBeNull();
+
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    // Both lines, in the part screen readers announce
+    const announced = screen.getByText(SLOW).closest('[role="status"]');
+    expect(announced?.textContent).toContain("Waking up the server…");
+
+    status.open();
+    await enabled(await tryAs("Front desk"));
+    expect(screen.queryByText(SLOW)).toBeNull();
+    expect(screen.queryByText("Waking up the server…")).toBeNull();
+  });
+});
+
 describe("opening the demo", () => {
   it("goes straight to the hotel's Today, whatever page the visitor came from", async () => {
     // Sent to /login by RequireAuth, with "from" set to the bookings page.
@@ -169,6 +197,9 @@ describe("opening the demo", () => {
     await screen.findByText("Preparing the demo hotel. This can take a few seconds…");
     expect(button.textContent).toContain("Opening the demo…");
     expect(demoButtons().every((b) => b.disabled)).toBe(true);
+    // Only the chosen row stands out: a spinner instead of its arrow
+    const spinning = demoButtons().filter((b) => b.querySelector(".animate-spin") !== null);
+    expect(spinning).toEqual([button]);
     // Nor a normal login next to it.
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Log in" }).disabled).toBe(true);
     await act(afterPendingCallbacks);

@@ -5,6 +5,9 @@ import type { Cabin } from "../../api/types";
 import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
+import { filterControlClass, filterLabelClass } from "../../components/fieldStyles";
+import { pageTitleClass } from "../../components/headingStyles";
+import { PlusIcon } from "../../components/icons";
 import { Loading } from "../../components/Loading";
 import { lastPage } from "../../components/paging";
 import { Pagination } from "../../components/Pagination";
@@ -27,6 +30,7 @@ export function CabinsPage() {
   const filtered = params.status !== "active" || params.has_discount !== undefined;
   const newCabinButton = canWrite && (
     <button type="button" onClick={() => setForm({ cabin: null })} className={primaryButtonClass}>
+      <PlusIcon />
       New cabin
     </button>
   );
@@ -34,14 +38,14 @@ export function CabinsPage() {
   return (
     <section aria-labelledby="cabins-title">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h2 id="cabins-title" className="text-xl font-semibold text-gray-900">
+        <h2 id="cabins-title" className={pageTitleClass}>
           Cabins
         </h2>
         {newCabinButton}
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-4 text-sm">
-        <label className="flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap gap-4">
+        <label className={filterLabelClass}>
           Status
           <select
             value={params.status}
@@ -49,14 +53,14 @@ export function CabinsPage() {
               const status = cabinListSchema.shape.status.parse(e.target.value);
               setParams({ status });
             }}
-            className="rounded-md border border-gray-300 px-2 py-1"
+            className={filterControlClass}
           >
             <option value="active">Active</option>
             <option value="archived">Archived</option>
             <option value="all">All</option>
           </select>
         </label>
-        <label className="flex items-center gap-2">
+        <label className={filterLabelClass}>
           Discount
           <select
             value={params.has_discount === undefined ? "" : String(params.has_discount)}
@@ -64,7 +68,7 @@ export function CabinsPage() {
               const value = e.target.value;
               setParams({ has_discount: value === "" ? undefined : value === "true" });
             }}
-            className="rounded-md border border-gray-300 px-2 py-1"
+            className={filterControlClass}
           >
             <option value="">Any</option>
             <option value="true">Discounted</option>
@@ -91,7 +95,7 @@ export function CabinsPage() {
         ) : (
           // "Active": there may be archived cabins, so not "No cabins yet".
           <EmptyState title="No active cabins">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
               <button
                 type="button"
                 onClick={() => setParams({ status: "archived" })}

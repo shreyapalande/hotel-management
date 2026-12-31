@@ -3,9 +3,10 @@ import { useState } from "react";
 import { useCheckOut } from "../../api/bookings";
 import { ApiError } from "../../api/client";
 import type { Booking } from "../../api/types";
-import { buttonClass } from "../../components/buttonStyles";
+import { buttonClass, dangerButtonClass } from "../../components/buttonStyles";
 import { formatDate } from "../../components/dates";
 import { errorMessage } from "../../components/errorMessage";
+import { warningTextClass } from "../../components/messageStyles";
 import { useCurrentUser } from "../auth/authContext";
 import { usePermission, usePropertyAccess } from "../properties/propertyContext";
 import { alreadyCheckedOut } from "./alreadyCheckedOut";
@@ -26,13 +27,24 @@ type CheckOutButtonProps = {
    * and only the parent is still there to say so.
    */
   onAsking: (open: boolean) => void;
+  /**
+   * The look of "Check out", from buttonStyles.ts. Only of that button: the two
+   * that answer the question look the same everywhere.
+   */
+  className?: string;
 };
 
 /**
  * Asks first, because a check-out can't be undone. Shown only to members with
  * booking.checkout, and only for a guest who is checked in.
  */
-export function CheckOutButton({ booking, today, onProblem, onAsking }: CheckOutButtonProps) {
+export function CheckOutButton({
+  booking,
+  today,
+  onProblem,
+  onAsking,
+  className = buttonClass,
+}: CheckOutButtonProps) {
   const { propertyId } = usePropertyAccess();
   const { is_demo } = useCurrentUser();
   const canCheckOut = usePermission("booking.checkout");
@@ -64,26 +76,26 @@ export function CheckOutButton({ booking, today, onProblem, onAsking }: CheckOut
 
   if (!confirming) {
     return (
-      <button type="button" onClick={() => ask(true)} className={buttonClass}>
+      <button type="button" onClick={() => ask(true)} className={className}>
         Check out
       </button>
     );
   }
   return (
-    <div className="flex flex-col items-start gap-2 sm:items-end">
+    <div className="flex flex-col items-start gap-2">
       {today < booking.check_out && (
-        <p className="text-sm text-amber-900">
+        <p className={warningTextClass}>
           This guest is booked until {formatDate(booking.check_out)}. The remaining nights will be
           free to book.
         </p>
       )}
-      <span className="inline-flex gap-2">
+      <span className="inline-flex flex-wrap gap-2">
         {/* Disabled while the request runs: no second check-out on a double click. */}
         <button
           type="button"
           disabled={checkOut.isPending}
           onClick={() => void confirm()}
-          className={`${buttonClass} border-red-300 text-red-700`}
+          className={dangerButtonClass}
         >
           {checkOut.isPending ? "Checking out…" : "Confirm check-out"}
         </button>

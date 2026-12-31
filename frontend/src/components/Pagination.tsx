@@ -1,12 +1,11 @@
+import { buttonClass } from "./buttonStyles";
+
 type PaginationProps = {
   page: number;
   pageSize: number;
   total: number;
   onPageChange: (page: number) => void;
 };
-
-const buttonClass =
-  "rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50";
 
 /** "21 to 40 of 45" with Previous and Next. Shows nothing for an empty list. */
 export function Pagination({ page, pageSize, total, onPageChange }: PaginationProps) {
@@ -18,7 +17,7 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
 
   return (
     <nav aria-label="Pagination" className="mt-4 flex items-center justify-between gap-4">
-      <p className="text-sm text-gray-600">
+      <p className="text-sm text-muted">
         {first <= total ? `${first} to ${last} of ${total}` : `${total} in total`}
       </p>
       <div className="flex gap-2">

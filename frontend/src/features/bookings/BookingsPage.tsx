@@ -7,6 +7,9 @@ import { ApiError } from "../../api/client";
 import { buttonClass, primaryButtonClass } from "../../components/buttonStyles";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
+import { filterControlClass, filterLabelClass } from "../../components/fieldStyles";
+import { pageTitleClass } from "../../components/headingStyles";
+import { PlusIcon } from "../../components/icons";
 import { Loading } from "../../components/Loading";
 import { lastPage } from "../../components/paging";
 import { Pagination } from "../../components/Pagination";
@@ -38,6 +41,7 @@ export function BookingsPage() {
 
   const newBookingLink = canCreate && (
     <Link to={`/p/${propertyId}/bookings/new`} className={primaryButtonClass}>
+      <PlusIcon />
       New booking
     </Link>
   );
@@ -45,14 +49,14 @@ export function BookingsPage() {
   return (
     <section aria-labelledby="bookings-title">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h2 id="bookings-title" className="text-xl font-semibold text-gray-900">
+        <h2 id="bookings-title" className={pageTitleClass}>
           Bookings
         </h2>
         {newBookingLink}
       </div>
 
       <div className="mb-4 flex flex-wrap items-start gap-4 text-sm">
-        <label className="flex flex-col gap-1 font-medium text-gray-900">
+        <label className={filterLabelClass}>
           Status
           <select
             value={params.status ?? ""}
@@ -60,7 +64,7 @@ export function BookingsPage() {
               const status = bookingListSchema.shape.status.parse(e.target.value || undefined);
               setParams({ status });
             }}
-            className="rounded-md border border-gray-300 px-3 py-2 font-normal"
+            className={filterControlClass}
           >
             <option value="">All</option>
             {STATUSES.map((s) => (
@@ -87,7 +91,7 @@ export function BookingsPage() {
           <CabinChip cabinId={params.cabin_id} onClear={() => setParams({ cabin_id: undefined })} />
         )}
       </div>
-      <p className="mb-4 text-xs text-gray-500">
+      <p className="mb-4 text-xs text-muted">
         From and To show every stay that touches those dates, including stays that began earlier.
       </p>
 
@@ -178,13 +182,13 @@ function CabinChip({ cabinId, onClear }: { cabinId: number; onClear: () => void 
 
   return (
     <>
-      <span className="mt-6 inline-flex items-center gap-1 rounded-full bg-gray-100 py-1 pr-1 pl-3 text-gray-900">
+      <span className="mt-6 inline-flex items-center gap-1 rounded-full border border-line bg-staying py-1 pr-1 pl-3 text-ink">
         Cabin: {name}
         <button
           type="button"
           onClick={onClear}
           aria-label="Clear the cabin filter"
-          className="rounded-full px-2 hover:bg-gray-200"
+          className="rounded-full px-2 hover:bg-line"
         >
           ✕
         </button>

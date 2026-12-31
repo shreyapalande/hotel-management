@@ -8,7 +8,16 @@ import { usePermission, usePropertyAccess } from "../properties/propertyContext"
  * To the Check-in page, for members with booking.checkin, from the first day
  * to the last night. `today` is the hotel's date from the server.
  */
-export function CheckInLink({ booking, today }: { booking: Booking; today: string }) {
+export function CheckInLink({
+  booking,
+  today,
+  className = buttonClass,
+}: {
+  booking: Booking;
+  today: string;
+  /** Another style from buttonStyles.ts, instead of the normal button. */
+  className?: string;
+}) {
   const { propertyId } = usePropertyAccess();
   const canCheckIn = usePermission("booking.checkin");
   const open = booking.check_in <= today && today < booking.check_out;
@@ -17,7 +26,7 @@ export function CheckInLink({ booking, today }: { booking: Booking; today: strin
     return null;
   }
   return (
-    <Link to={`/p/${propertyId}/checkin/${booking.id}`} className={buttonClass}>
+    <Link to={`/p/${propertyId}/checkin/${booking.id}`} className={className}>
       Check in
     </Link>
   );

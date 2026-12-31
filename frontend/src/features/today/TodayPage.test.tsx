@@ -105,6 +105,28 @@ describe("Today", () => {
     expect(screen.queryByText("Overdue")).toBeNull();
   });
 
+  it("links each row to its guest and its booking", async () => {
+    await openToday();
+
+    const guest = row("Came late").getByRole("link", { name: "Ann Archer" });
+    expect(guest.getAttribute("href")).toBe(`/p/1/guests/${LATE.guest.id}`);
+    const booking = row("Came late").getByRole("link", { name: "Jan 4, 2027 – Jan 7, 2027" });
+    expect(booking.getAttribute("href")).toBe(`/p/1/bookings/${LATE.id}`);
+  });
+
+  it("offers New booking to the front desk", async () => {
+    await openToday();
+
+    const link = screen.getByRole("link", { name: "New booking" });
+    expect(link.getAttribute("href")).toBe("/p/1/bookings/new");
+  });
+
+  it("hides New booking from a viewer", async () => {
+    await openToday(ALL, { role: "viewer" });
+
+    expect(screen.queryByRole("link", { name: "New booking" })).toBeNull();
+  });
+
   it("shows a viewer the lists without buttons", async () => {
     await openToday(ALL, { role: "viewer" });
 

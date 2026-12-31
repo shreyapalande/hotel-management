@@ -107,6 +107,35 @@ describe("Cabin form", () => {
     expect(screen.getByRole("dialog", { name: "New cabin" })).toBeDefined();
   });
 
+  it("goes to the field the server refused, which may be scrolled out of sight", async () => {
+    renderAt("/p/1/cabins", {
+      routes: {
+        [`POST ${CABINS}`]: () =>
+          apiError(409, "CABIN_NAME_TAKEN", "A cabin with this name already exists"),
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "New cabin" }));
+    await user.type(screen.getByLabelText("Name"), "Birch");
+    await user.type(screen.getByLabelText("Price"), "100");
+    await user.click(screen.getByRole("button", { name: "Create cabin" }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Name")));
+  });
+
+  it("shows any other failure next to the pinned buttons", async () => {
+    renderAt("/p/1/cabins", {
+      routes: { [`POST ${CABINS}`]: () => apiError(500, "INTERNAL_ERROR", "Something went wrong") },
+    });
+    await user.click(await screen.findByRole("button", { name: "New cabin" }));
+    await user.type(screen.getByLabelText("Name"), "Oak");
+    await user.type(screen.getByLabelText("Price"), "100");
+    await user.click(screen.getByRole("button", { name: "Create cabin" }));
+
+    const bar = (await screen.findByRole("alert")).parentElement;
+    expect(bar?.contains(screen.getByRole("button", { name: "Create cabin" }))).toBe(true);
+    expect(bar?.contains(screen.getByLabelText("Name"))).toBe(false);
+  });
+
   it("closes an unchanged edit without a request", async () => {
     const { fetchMock } = renderAt("/p/1/cabins", { role: "manager" });
     await screen.findByRole("cell", { name: "Birch" });
